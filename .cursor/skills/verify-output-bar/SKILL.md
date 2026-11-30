@@ -79,6 +79,6 @@ When the code moved and this skill was not used, use `/maintain-formal-verificat
 | `onNewLayerSurface` appends one surface to a live output | `NewLayerSurface` |
 | `onDestroyOutput` calls `closeLayerSurfaces`, drops the output, then `SetOutput` | `DestroyOutput` |
 
-Sync commit: `SYNC_COMMIT_SHA`
+Sync commit: `95f104297b7ef68ab6a764f4f2a1ccefcf14a250`
 
 That commit is the model and this skill, confirmed against `master` at `183c57a28dd95391af3ad5f4910cd6a06929b14f`. The commit that only records this SHA does not change the model. Do not move the sync commit to it.
