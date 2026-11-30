@@ -7,7 +7,7 @@ description: "Check that kawa delivers a pointer button release only after that 
 
 A button release is delivered to the seat only after that button's press was delivered, and the seat's delivered count for that button never goes negative.
 
-A client sees a release it never got a press for, and then ignores later clicks of that button.
+An unmatched release call does not reach a client. wlroots 0.20.2 returns before sending a release for a button that is not already in the seat's pressed list.
 
 ## When a change touches this
 
@@ -57,7 +57,15 @@ The same rule fails for a right click on a window border (the move delivers the 
 
 The picture from `/statechart` is this shortest path. The whole search is 1197 states, which is past the point where the picture shows every state.
 
-A failure you can walk through the Go functions, one action per step, is a bug in the code. A failure you cannot walk is a mistake in the model. Fix the model. Do not weaken `ReleaseFollowsPress` so a real failure disappears.
+## Not a change to make
+
+These paths are not a bug to fix in kawa. In wlroots 0.20.2, `wlr_seat_pointer_notify_button` looks for the button in the seat's pressed list. If the release is not there, the function returns 0 before the pointer grab sends anything (`types/seat/wlr_seat_pointer.c`, the `if (!found) return 0` branch). The client does not see the release, and the seat's count stays zero. The next press of that button is sent as usual.
+
+`inputModeNormal.CursorButtonReleased`, `inputModeMove.CursorButtonReleased`, and the border-resize release all call `PointerNotifyButton` for the release. The move comment says the client got the press that started a move it asked for, and the seat will not send that button again until the release arrives. Deleting those calls would stick a button whose press was delivered.
+
+Leave `ReleaseFollowsPress` as written. It records the calls kawa makes. Do not delete a release call to make the rule pass.
+
+A failure you can walk through the Go, and that a client can observe, is a bug in the code. A failure you cannot walk is a mistake in the model. This failure walks, and the client cannot observe it.
 
 ## Prove a break, then put it back
 
