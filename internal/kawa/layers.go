@@ -81,10 +81,12 @@ func (server *Server) onLayerSurfaceCommit(ls *LayerSurface) {
 	}
 
 	current := s.Current()
+	moved := false
 	if layer := current.Layer(); layer != ls.Layer {
 		ls.Output.removeLayerSurface(ls)
 		ls.Layer = layer
 		ls.Output.Layers[layer] = append(ls.Output.Layers[layer], ls)
+		moved = true
 	}
 
 	// The client won't map the surface until it gets a configure in
@@ -92,7 +94,10 @@ func (server *Server) onLayerSurfaceCommit(ls *LayerSurface) {
 	if s.InitialCommit() || (current.Committed() != 0) {
 		server.arrangeLayers(ls.Output)
 	}
-	if current.Committed()&wlr.LayerSurfaceV1StateKeyboardInteractivity != 0 {
+	// A layer change and a keyboard-interactivity change are different
+	// bits. Exclusive focus is only valid on the top and overlay layers,
+	// so either bit has to reconsider who has the keyboard.
+	if moved || current.Committed()&wlr.LayerSurfaceV1StateKeyboardInteractivity != 0 {
 		server.updateLayerFocus()
 	}
 }
@@ -277,10 +282,27 @@ func (server *Server) updateLayerFocus() {
 	if ls == nil {
 		return
 	}
-	if ls.Mapped() && (ls.LayerSurface.Current().KeyboardInteractive() != wlr.LayerSurfaceV1KeyboardInteractivityNone) {
+	if server.layerMayKeepKeyboard(ls) {
 		return
 	}
 	server.restoreFocus()
+}
+
+// layerMayKeepKeyboard reports whether ls may hold the keyboard it
+// already has. On-demand is allowed on any layer. Exclusive is only
+// allowed on the top and overlay layers.
+func (server *Server) layerMayKeepKeyboard(ls *LayerSurface) bool {
+	if !ls.Mapped() {
+		return false
+	}
+	switch ls.LayerSurface.Current().KeyboardInteractive() {
+	case wlr.LayerSurfaceV1KeyboardInteractivityOnDemand:
+		return true
+	case wlr.LayerSurfaceV1KeyboardInteractivityExclusive:
+		return ls.Layer == wlr.LayerShellV1LayerTop || ls.Layer == wlr.LayerShellV1LayerOverlay
+	default:
+		return false
+	}
 }
 
 func (server *Server) focusLayer(ls *LayerSurface) {

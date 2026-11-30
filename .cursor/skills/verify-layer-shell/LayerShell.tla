@@ -7,7 +7,7 @@
 \*   Map      the surface OnMap listener. arrangeLayers, then updateLayerFocus.
 \*   Unmap    the surface OnUnmap listener. arrangeLayers, then updateLayerFocus.
 \*   Commit   onLayerSurfaceCommit. A layer change and a keyboard-interactivity
-\*            bit are different. updateLayerFocus runs only when that bit is set.
+\*            bit are different. updateLayerFocus runs when either is set.
 \*   Destroy  onDestroyLayerSurface. Release, removeLayerSurface, arrangeLayers.
 \*            updateLayerFocus is not called.
 \*   Done     the surface is already destroyed.
@@ -74,7 +74,7 @@ FocusUpdate(m, lay, k, ls, foc, pv) ==
        THEN <<foc, pv>>
        ELSE <<"layer", IF foc = "view" THEN "view" ELSE pv>>
   ELSE IF Found(foc, ls)
-       THEN IF m /\ k # "none"
+       THEN IF m /\ (k = "onDemand" \/ (k = "exclusive" /\ lay \in {"overlay", "top"}))
             THEN <<foc, pv>>
             ELSE <<Target(pv), "nothing">>
        ELSE <<foc, pv>>
@@ -131,7 +131,8 @@ Commit ==
        \/ kiBit
     /\ LET k == IF kiBit THEN newKi ELSE ki
            ls == IF newLayer = layer THEN lists ELSE ((lists \ {layer}) \union {newLayer})
-           np == IF kiBit THEN FocusUpdate(mapped, newLayer, k, ls, focus, prev)
+           np == IF kiBit \/ newLayer # layer
+                 THEN FocusUpdate(mapped, newLayer, k, ls, focus, prev)
                  ELSE <<focus, prev>>
        IN /\ layer' = newLayer
           /\ lists' = ls
