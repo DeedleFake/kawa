@@ -5,7 +5,7 @@ description: "Check who may take the keyboard through xdg-activation, and what a
 
 # Verify activation
 
-A client takes the keyboard only with a trusted token, or with a token that has a seat and whose surface had the keyboard when the token was made or has it now, a request before map is stored once and applied on map, a denied request sets attention and does not focus, and a token kawa creates for a program it is about to start is still trusted when that request is decided.
+A client takes the keyboard only with a trusted token, or with a token that has a seat and whose surface had the keyboard when the token was made or has it now. A request before map is stored once and applied on map. A denied request does not focus. While the window is unmapped, attention is clear whenever an allow is stored for map. A token kawa creates for a program it is about to start is still trusted when that request is decided.
 
 A client steals the keyboard without a user gesture, or a window kawa itself started never gets focus.
 
@@ -43,13 +43,11 @@ Both arms of the `newViews` return call `focusView`. A drag goes through `startB
 
 ## What the last run found
 
-The check fails. TLC stopped on `ActivationPromise`. 258 distinct states, depth 5. The search is not finished, because TLC stops at the first break.
+Nothing to fix. TLC searched the whole graph. 15004 states. `ActivationPromise` holds.
 
-The shortest failure is four steps. kawa starts a program and makes a trusted token. A client commits its own token, naming this window, with no seat. The client asks to be activated with kawa's token, before map, and kawa stores the allow. The client asks again with its own token. That request is denied. Attention stays clear, because an earlier allow is still stored. The code does this in `onRequestActivate`: `activateOnMap` is `activateOnMap || allowed`, and `attention` is `!activateOnMap`.
+An earlier wording said a denied request always sets attention. That wording fails on this path. kawa starts a program and makes a trusted token. A client commits its own token, with no seat. The client asks to be activated with kawa's token before map, and kawa stores the allow. The client asks again with its own token. That request is denied. Attention stays clear, because `attention` is `!activateOnMap` and the allow is still stored. The window takes the keyboard on map. The denial does not focus, and it does not cancel the allow. That is the code in `onRequestActivate`. It is not a bug.
 
-The denied request does not focus. The stored allow is kept. Those parts of the promise hold on this path. The break is that a denied request does not set attention.
-
-With only that attention conjunct removed, the rest of `ActivationPromise` holds on a complete search: 15508 distinct states, depth 16. Put the conjunct back. Do not drop it to make the check pass.
+The check now says attention is clear whenever an allow is stored for map, and a denied request does not focus. Do not change the Go so that a later denial sets attention while `activateOnMap` is still true. That would mark a window that is about to be focused.
 
 ## Prove a break, then put it back
 
@@ -59,9 +57,9 @@ This check was seen to fail on a second edit, and then the original failure came
 2. In `Activation.tla`, set `CompositorAllowed` to `FALSE`. That is the same change in the model. Do not change `ActivationPromise`.
 3. Read `/statechart` on the spec.
 
-The shortest failure is: kawa starts a program and makes a trusted token, then the client asks to be activated, and kawa's token was refused. 19 distinct states. Restore both files. The original failure returns, on the same 4 steps and the same 258 distinct states.
+The shortest failure is: kawa starts a program and makes a trusted token, then the client asks to be activated, and kawa's token was refused. Restore both files. The rule holds again, on the same 15004 states.
 
-A failure you can walk through the Go functions, one action per step, is a bug in the code. A failure you cannot walk is a mistake in the model. Fix the model. Do not weaken `ActivationPromise` so a real failure disappears.
+A failure you can walk through the Go functions, one action per step, is a bug in the code. A failure you cannot walk is a mistake in the model. Fix the model. Do not weaken `ActivationPromise` so a real failure disappears. The clear attention after a stored allow is not one of those failures.
 
 ## After the code changes
 

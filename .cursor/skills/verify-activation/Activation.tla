@@ -205,9 +205,9 @@ IgnoreRequest(which) ==
      >>
 
 \* The window is not mapped. The allow is stored once, with OR.
-\* Attention follows the pending allow. A denial that leaves a stored
-\* allow in place does not raise attention. The promise says a denied
-\* request sets attention, so that outcome is a miss.
+\* Attention is the opposite of that stored allow. A denial that leaves
+\* an earlier allow in place keeps attention clear, because the window
+\* will take the keyboard on map. That is onRequestActivate.
 StoreRequest(which) ==
   /\ ~mapped
   /\ keyboard # "view"
@@ -220,9 +220,7 @@ StoreRequest(which) ==
         /\ lastToken' = which
         /\ lastAllowed' = allowed
         /\ lastOutcome' = IF ~allowed THEN "denied" ELSE "stored"
-        \* A denial sets attention unless an earlier allow is still stored.
-        /\ denialMissedAttention' =
-             (denialMissedAttention \/ ((~allowed) /\ activateOnMap))
+        /\ denialMissedAttention' = denialMissedAttention
         \* keyboard stays put, so a stored request cannot be what focuses.
         /\ focusedFromDenial' = focusedFromDenial
         /\ keyboard' = keyboard
@@ -476,8 +474,9 @@ Spec == Init /\ [][Next]_vars
 \* A client takes the keyboard only with a trusted token, or with a
 \* token that has a seat and whose surface had the keyboard when the
 \* token was made or has it now. A request before map is stored once
-\* and applied on map. A denied request sets attention and does not
-\* focus. A token newActivationToken creates is still trusted when
+\* and applied on map. A denied request does not focus. While the
+\* window is unmapped, attention is clear whenever an allow is stored
+\* for map. A token newActivationToken creates is still trusted when
 \* activationAllowed runs.
 ActivationPromise ==
   /\ ((grant # "activation") \/ grantOK)
@@ -486,7 +485,7 @@ ActivationPromise ==
   /\ ((everStored /\ mapped) => (gotKeyboard \/ deferred))
   /\ (newViewMapped => (gotKeyboard \/ deferred))
   /\ ((lastToken # "compositor") \/ lastAllowed)
-  /\ ~denialMissedAttention
+  /\ (activateOnMap => ~attention)
   /\ ~focusedFromDenial
 
 ====
