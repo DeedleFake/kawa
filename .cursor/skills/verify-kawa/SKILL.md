@@ -73,7 +73,7 @@ Harness = process control + Wayland client against kawa’s socket. No Playwrigh
 | Boot | ready line + PID alive |
 | Client connect | `WAYLAND_DISPLAY=$VERIFY_KAWA_WAYLAND_DISPLAY XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR timeout 5 wayland-registry` prints `wl_compositor` (and other globals) and `globals=N` with N>0, exit 0 |
 | Status bar | screenshot shows the focused title; left-click on the bar → system menu (`Log Out`), right-click → main menu. Clock/time (README) is not implemented |
-| Window menu / New | right-click → menu items `New`, `Resize`, `Tile`, `Move`, `Close`, `Hide`, `Overview`, then hidden windows; `New` + right-drag starts a `-terms` child and maps its window in the box (screenshot) |
+| Window menu / New | right-click → menu items `New`, `Resize`, `Tile`, `Move`, `Close`, `Overview`, `Hide`, then hidden windows; `New` + right-drag starts a `-terms` child and maps its window in the box (screenshot) |
 | Window management | `Move` / `Resize` / `Close` / `Hide` + right-click a window (screenshots, `ps --ppid`) |
 | Maximize / tiling | menu `Tile` → right-click a window → it fills the area under the status bar (screenshot) |
 | Activation | `activation-client` windows; kawa log `activation request for "NAME": allowed=...` + screenshots |
@@ -95,7 +95,7 @@ shot=.cursor/skills/verify-kawa/scripts/screenshot.sh
 Menus open on button press with the last-chosen item (initially the first) under the pointer, shifted to stay on screen; releasing the same button selects the item under the pointer. Items are ~19 px apart. Release off the menu to cancel. Because of the shift, a menu opened near a screen edge does not have the expected item under the pointer. From the status bar the menu is pushed below the bar with item 0 at the pointer whatever was chosen last, so open menus there when the item matters:
 
 ```sh
-# barmenu I: pick main-menu item I (0 New, 1 Resize, 2 Tile, 3 Move, 4 Close, 5 Hide, 6 Overview, 7+ hidden windows)
+# barmenu I: pick main-menu item I (0 New, 1 Resize, 2 Tile, 3 Move, 4 Close, 5 Overview, 6 Hide, 7+ hidden windows)
 barmenu() { xdotool mousemove --window "$wid" 600 10 mousedown 3 sleep 0.3 mousemove --window "$wid" 600 $((20+19*$1)) sleep 0.3 mouseup 3 sleep 0.3; }
 # bgc NAME CMD...: start a client against kawa, output in evidence, PID where cleanup.sh finds it
 bgc() { n=$1; shift; "$@" >"$VERIFY_KAWA_EVIDENCE/$n.stdout" 2>"$VERIFY_KAWA_EVIDENCE/$n.stderr" & echo $! >"$VERIFY_KAWA_HOME/pids/$n.pid"; }

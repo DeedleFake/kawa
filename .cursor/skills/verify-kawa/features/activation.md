@@ -14,7 +14,7 @@ kawa implements `xdg_activation_v1` (`internal/kawa/activation.go`). A window th
 
 - Launch an app from another app (a launcher, a link in a terminal): the new window takes focus.
 - An app that tries to grab focus without user action gets a red border instead; click it.
-- A hidden app that wants attention shows a red entry under `Overview` in the main menu.
+- A hidden app that wants attention shows a red entry under `Hide` in the main menu.
 
 ## Driving it with process + Wayland client
 

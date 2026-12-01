@@ -16,11 +16,11 @@ The main menu's `Move`, `Resize`, `Close`, and `Hide` act on a window you pick w
 
 - Right-click empty desktop, choose the action, then right-click the window to act on. For `Move` and `Resize` keep the button held and drag.
 - Drag a window by its title bar (client decorations) or its border (server decorations).
-- Hidden windows are listed below `Overview` in the main menu.
+- Hidden windows are listed below `Hide` in the main menu.
 
 ## Driving it with process + Wayland client
 
-Preconditions: `compositor-boot` proven; one or two windows from `New` (window-menu.md). Open menus from the bar with the `barmenu` pattern in SKILL.md Drive: item 1 `Resize`, 3 `Move`, 4 `Close`, 5 `Hide`, 6 `Overview`, 7 and up hidden windows.
+Preconditions: `compositor-boot` proven; one or two windows from `New` (window-menu.md). Open menus from the bar with the `barmenu` pattern in SKILL.md Drive: item 1 `Resize`, 3 `Move`, 4 `Close`, 5 `Overview`, 6 `Hide`, 7 and up hidden windows.
 
 - `move`: pick `Move`, then `xdotool mousemove --window "$wid" 400 300 mousedown 3 sleep 0.2 mousemove --window "$wid" 420 320 sleep 0.2 mousemove --window "$wid" 300 250 sleep 0.3 mouseup 3`; `$shot wm-move`.
 - `resize`: pick `Resize`, `xdotool mousemove --window "$wid" 400 300 click 3`, then right-drag a box `mousedown 3 … mousemove … mouseup 3` with one more small `mousemove` just before `mouseup 3`; `$shot wm-resize`. Repeat it to prove it works again.

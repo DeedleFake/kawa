@@ -1,10 +1,10 @@
 # Overview
 
-The overview (`internal/kawa/overview.go`) scales every mapped window, hidden ones included, into a grid on the usable area of the output under the cursor, below the status bar and any layer-shell exclusive zones. Tiled windows come first, then floating, then hidden; each row is ordered left to right by where the windows are, and the column count is the one that shows them largest. Windows are never drawn larger than they are. Windows slide between their places, and leaving puts every window that is not hidden back where it was, since only where they are drawn changes.
+The overview (`internal/kawa/overview.go`) scales every mapped window, hidden ones included, into a grid on the usable area of the output under the cursor, below the status bar and any layer-shell exclusive zones. Tiled windows come first, then floating, then hidden; each row is ordered left to right by where the windows are, and the column count is the one that shows them largest. Windows are never drawn larger than they are. Windows slide between their places, and leaving puts every window that is not hidden back where it was, since only where they are drawn changes. While it is open, a 45% black scrim covers the wallpaper and bottom layer-shell surfaces, under the windows, and fades in and out over 150 ms. The status bar stays bright.
 
 ## Sub-features
 
-- `overview-open` — the main-menu item `Overview` (item 6), or pressing and releasing a Super key with nothing else pressed, opens it.
+- `overview-open` — the main-menu item `Overview` (item 5), or pressing and releasing a Super key with nothing else pressed, opens it.
 - `overview-close` — Escape or another lone Super tap closes it without changing focus. While it is open, kawa takes every key press, so no key reaches a window.
 - `overview-hover` — the window under the pointer gets a red ring just outside its slot, and the cursor changes.
 - `overview-focus` — releasing a button on a window focuses and raises it and closes the overview. On a hidden window it shows the window again.
@@ -20,7 +20,7 @@ The overview (`internal/kawa/overview.go`) scales every mapped window, hidden on
 
 Preconditions: `compositor-boot` proven; three or more windows from `New` (window-menu.md), with one tiled (maximize.md) and one hidden (window-management.md `hide`) so all three groups show. Use `barmenu` from SKILL.md Drive.
 
-- `overview-open`: `$shot overview-before`, then `barmenu 6`; `$shot overview-menu-open` shows every window, including the hidden one, scaled into a grid below the bar.
+- `overview-open`: `$shot overview-before`, then `barmenu 5`; `$shot overview-menu-open` shows every window, including the hidden one, scaled into a grid below the bar, with the desktop behind them dimmed and the bar still bright.
 - `overview-close`: `xdotool key Escape`; `$shot overview-escape-closed` matches `overview-before`. With the pointer over a window, `xdotool key super`; `$shot overview-super-open-hover` shows the grid and the ring. `xdotool key super` again; `$shot overview-super-closed`.
 - Combinations do not open it: `xdotool key super+a` (`$shot overview-super-a`), and `xdotool keydown super mousemove --window "$wid" 600 10 mousedown 3` opens kawa's menu, not the overview (`$shot overview-super-rpress`); `xdotool mousemove --window "$wid" 1000 700 mouseup 3 keyup super` cancels it and the overview stays closed (`$shot overview-super-rrelease`).
 - `overview-hover`: open it, `xdotool mousemove --window "$wid" X Y` onto the hidden window's slot; `$shot overview-hover-hidden` shows the ring around it.
