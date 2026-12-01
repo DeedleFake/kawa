@@ -12,7 +12,7 @@ type Tween struct {
 	fromBounds          geom.Rect[float64]
 	toBounds            geom.Rect[float64]
 	hasAlpha, hasBounds bool
-	keepAfterDone       bool
+	drawWhileHidden bool
 }
 
 func (t *Tween) armed() bool {
@@ -34,10 +34,6 @@ func (server *Server) beginTween(view *View, tw Tween) {
 
 func (server *Server) cancelTween(view *View) {
 	view.tween = Tween{}
-}
-
-func (server *Server) snapTween(view *View) {
-	server.cancelTween(view)
 }
 
 func (server *Server) sampleTween(view *View, now time.Time) (alpha float64, bounds geom.Rect[float64]) {
@@ -106,7 +102,7 @@ func (server *Server) startHideTween(view *View) {
 		fromAlpha:     from,
 		toAlpha:       0,
 		hasAlpha:      true,
-		keepAfterDone: true,
+		drawWhileHidden: true,
 	})
 }
 
@@ -118,7 +114,7 @@ func (server *Server) startBoundsTween(view *View, from, to geom.Rect[float64]) 
 		return
 	}
 	if server.targetView() == view {
-		server.snapTween(view)
+		server.cancelTween(view)
 		return
 	}
 	now := time.Now()
@@ -142,7 +138,7 @@ func (server *Server) animateLayoutTo(out *Output, view *View, r geom.Rect[float
 	from := server.presentBounds(view, now)
 	server.resizeViewTo(out, view, r)
 	if server.targetView() == view {
-		server.snapTween(view)
+		server.cancelTween(view)
 		return
 	}
 	server.startBoundsTween(view, from, view.Bounds())
@@ -196,7 +192,7 @@ func (server *Server) shouldDrawView(view *View) bool {
 	if !server.isViewHidden(view) {
 		return true
 	}
-	return view.tween.keepAfterDone && view.tween.armed()
+	return view.tween.drawWhileHidden && view.tween.armed()
 }
 
 func (server *Server) cancelAllTweens() {
