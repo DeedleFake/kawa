@@ -488,6 +488,12 @@ func (server *Server) resizeViewTo(out *Output, view *View, r geom.Rect[float64]
 }
 
 func (server *Server) focusView(view *View, s wlr.Surface) {
+	// A hidden window is not shown, so it does not take the keyboard.
+	// unhideView removes it from the hidden list before it calls this.
+	if server.isViewHidden(view) {
+		return
+	}
+
 	if !s.Valid() {
 		if !view.Mapped() {
 			return
@@ -558,12 +564,18 @@ func (server *Server) bringViewToFront(view *View) {
 	}
 
 	i := slices.Index(server.views, view)
+	if i < 0 {
+		return
+	}
 	server.views = slices.Delete(server.views, i, i+1)
 	server.views = append(server.views, view)
 }
 
 func (server *Server) hideView(view *View) {
 	// TODO: Remember whether or not a hidden view was tiled.
+	if server.isViewHidden(view) {
+		return
+	}
 	if server.isViewTiled(view) {
 		server.untileView(view, true)
 	}
@@ -576,6 +588,29 @@ func (server *Server) hideView(view *View) {
 	view.SetMinimized(true)
 
 	server.mainMenu.Add(server.hiddenMenuItem(view))
+
+	// untileView focuses the window, and a floating hide leaves whatever
+	// already had the keyboard. The hidden window must not keep it.
+	if server.focusedView() == view {
+		server.focusNextVisible()
+	}
+}
+
+// focusNextVisible gives the keyboard to the top floating window, or the
+// top tiled window, or to nobody when neither list has one.
+func (server *Server) focusNextVisible() {
+	var next *View
+	if n := len(server.views); n > 0 {
+		next = server.views[n-1]
+	} else if n := len(server.tiled); n > 0 {
+		next = server.tiled[n-1]
+	}
+	if next == nil {
+		server.seat.KeyboardNotifyClearFocus()
+		server.updateTitles()
+		return
+	}
+	server.focusView(next, next.Surface())
 }
 
 // hiddenMenuItem makes the main menu item that unhides view. Its text is
@@ -625,8 +660,16 @@ func (server *Server) tileView(view *View) {
 	if !view.Mapped() {
 		return
 	}
+	if server.isViewHidden(view) {
+		server.removeHidden(slices.Index(server.hidden, view))
+		server.views = append(server.views, view)
+		view.SetMinimized(false)
+	}
 
 	i := slices.Index(server.views, view)
+	if i < 0 {
+		return
+	}
 	server.views = slices.Delete(server.views, i, i+1)
 	server.tiled = append(server.tiled, view)
 

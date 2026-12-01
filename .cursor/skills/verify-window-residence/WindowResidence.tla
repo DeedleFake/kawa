@@ -56,16 +56,16 @@ Init ==
   /\ destroyed = FALSE
   /\ crashed = FALSE
 
-\* focusView gives this view the keyboard, then bringViewToFront.
-\* keyboardEnter runs before the delete. bringViewToFront returns at
-\* once when the view is tiled. Otherwise there is no i >= 0 guard.
+\* focusView returns immediately when the view is hidden, so the
+\* keyboard stays where it was. Otherwise it gives this view the
+\* keyboard, then bringViewToFront. A missing floating index returns
+\* without deleting.
 GaveKeyboard ==
-  /\ focused' = TRUE
-  /\ IF tiled > 0 \/ views > 0 THEN
-       UNCHANGED <<views, tiled, hidden, destroyed, crashed>>
+  /\ IF hidden > 0 THEN
+       UNCHANGED <<views, tiled, hidden, focused, destroyed, crashed>>
      ELSE
-       /\ crashed' = TRUE
-       /\ UNCHANGED <<views, tiled, hidden, destroyed>>
+       /\ focused' = TRUE
+       /\ UNCHANGED <<views, tiled, hidden, destroyed, crashed>>
 
 OnMapView ==
   /\ destroyed = FALSE
@@ -81,23 +81,26 @@ OnMapViewAndFocus ==
   /\ mapped' = TRUE
   /\ GaveKeyboard
 
-\* hideView. The i >= 0 check before deleting from views is real.
-\* The append to hidden always runs, including when the view is already
-\* hidden. A tiled view is untiled first, and that focusView leaves the
-\* keyboard on it.
+\* hideView returns when the view is already hidden. Otherwise it
+\* moves the view into hidden and, when that view has the keyboard,
+\* gives the keyboard to the next visible window or to nobody.
+\* One window means the next visible window does not exist.
 HideView ==
   /\ destroyed = FALSE
   /\ crashed = FALSE
-  /\ IF tiled > 0 THEN
+  /\ IF hidden > 0 THEN
+       UNCHANGED vars
+     ELSE IF tiled > 0 THEN
        /\ tiled' = tiled - 1
-       /\ views' = views
+       /\ views' = 0
        /\ hidden' = hidden + 1
-       /\ focused' = TRUE
+       /\ focused' = FALSE
        /\ UNCHANGED <<mapped, destroyed, crashed>>
      ELSE
        /\ views' = IF views > 0 THEN views - 1 ELSE views
        /\ hidden' = hidden + 1
-       /\ UNCHANGED <<tiled, mapped, focused, destroyed, crashed>>
+       /\ focused' = FALSE
+       /\ UNCHANGED <<tiled, mapped, destroyed, crashed>>
 
 \* unhideView. The menu item and activateView only call it while the
 \* view is in hidden, so Index is not -1 on those paths. The function
@@ -113,10 +116,9 @@ UnhideView ==
   /\ focused' = TRUE
   /\ UNCHANGED <<tiled, mapped, destroyed, crashed>>
 
-\* toggleViewTiling. Maximize and the main-menu tile item both call
-\* this, including while the view is hidden. tileView returns before
-\* the index when the view is not mapped. When it is mapped, the delete
-\* from views has no i >= 0 guard.
+\* toggleViewTiling. A hidden mapped window is removed from hidden and
+\* then tiled. A mapped window that is in no list returns before the
+\* delete. An unmapped window returns before the index.
 ToggleViewTiling ==
   /\ destroyed = FALSE
   /\ crashed = FALSE
@@ -125,10 +127,12 @@ ToggleViewTiling ==
        /\ views' = views + 1
        /\ focused' = TRUE
        /\ UNCHANGED <<hidden, mapped, destroyed, crashed>>
-     ELSE IF mapped /\ views = 0 THEN
-       /\ crashed' = TRUE
-       /\ UNCHANGED <<views, tiled, hidden, mapped, focused, destroyed>>
-     ELSE IF mapped THEN
+     ELSE IF mapped /\ hidden > 0 THEN
+       /\ hidden' = hidden - 1
+       /\ tiled' = tiled + 1
+       /\ focused' = TRUE
+       /\ UNCHANGED <<views, mapped, destroyed, crashed>>
+     ELSE IF mapped /\ views > 0 THEN
        /\ views' = views - 1
        /\ tiled' = tiled + 1
        /\ focused' = TRUE

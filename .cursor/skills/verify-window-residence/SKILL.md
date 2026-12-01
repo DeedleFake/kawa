@@ -36,7 +36,7 @@ Each action in `WindowResidence.tla` names the function it stands for. One actio
 
 `OneListAndNoHiddenFocus` says three things together. The counts of this one window in `server.views`, `server.tiled`, and `server.hidden` sum to at most one. `crashed` is false, and `crashed` means `slices.Index` returned -1 and `slices.Delete` ran. A hidden window is not `focused`.
 
-`hideView` does check `i >= 0` before it deletes from `server.views`, and then it always appends to `server.hidden`. `tileView`, `untileView`, `bringViewToFront`, and `unhideView` do not have that check. The model does not add one.
+`hideView` returns when the window is already hidden. Otherwise it moves the window into `server.hidden` and, when that window has the keyboard, gives the keyboard to the next visible window or clears it. `tileView` takes a hidden window out of `server.hidden` before it tiles, and it returns when the floating index is missing. `bringViewToFront` returns on a missing floating index. `focusView` returns when the window is hidden, before it touches the keyboard.
 
 The model starts when `addView` has appended the window. It has one window and no exclusive layer. Counts above 2 are outside the constraint. A third copy is the same break as a second copy.
 
@@ -46,19 +46,9 @@ Xwayland `OnAssociate` and `OnDissociate` are not actions. Associate only instal
 
 ## What the last run found
 
-The rule fails. TLC stopped on the violation. 11 states generated, 9 distinct, depth 3. The drawing run, which continues so the chart can show the rest of the model, reaches 33 states and 81 steps.
+Nothing. TLC searched the whole graph. 11 distinct states. `OneListAndNoHiddenFocus` holds.
 
-The shortest failure has 2 steps:
-
-0. `addView` has placed the window in the floating list. It is not mapped. It does not have the keyboard.
-1. The surface maps and `onMapView` gives it the keyboard. This is a window opened from New, or a window allowed to activate on map. `focusView` calls `keyboardEnter`, then `bringViewToFront`, which finds the window in the floating list.
-2. The client asks to minimize. `hideView` moves it to the hidden list. Nothing in `hideView` clears the keyboard.
-
-The hidden window still has the keyboard. `views` is 0, `hidden` is 1, `focused` is true. That is a bug in the code. `hideView` does not give the keyboard to anyone else, and `SetMinimized` on an XDG surface does nothing, so the surface stays mapped.
-
-The same rule fails on longer traces. A second minimize appends another hidden copy, because the append in `hideView` is unconditional. A maximize while the window is hidden and still mapped panics in `tileView`, which deletes a missing floating index. A map that focuses, after a minimize that happened first, panics in `bringViewToFront` for the same reason. Those steps happen in the Go. They are the same promise, not a different bug in the model.
-
-The chart hides two kinds of steps. A maximize while the window is floating and not mapped returns inside `tileView` before the index. Destroy after the promise is already broken is omitted. A map that does not change the lists or the keyboard stays inside one label, and the chart omits it too. On the last run the view hid 20 steps, and 28 steps stayed inside one label.
+Before the fix, minimize left the keyboard on the hidden window, a second minimize appended another hidden copy, and maximize of a hidden mapped window panicked in `tileView`. Those paths are what this check guards. `hideView` now returns when the window is already hidden, and it moves the keyboard off the window it hides. `tileView` unhides before it tiles. `focusView` does not give the keyboard to a hidden window.
 
 ## Prove a break, then put it back
 
@@ -68,7 +58,7 @@ This check was seen to fail on a scratch that deletes the removal from the float
 2. In `HideView`, stop decreasing `views`. When the window is tiled, `untileView` still appends it, so `views` increases by one and `hidden` increases by one. When it is not tiled, `views` stays and `hidden` increases by one. Do not change `OneListAndNoHiddenFocus`.
 3. Read `/statechart` on the spec.
 
-The shortest failure is one minimize. The window is still floating and also hidden. `views` is 1 and `hidden` is 1. Restore both files. The rule fails again on the original 2 step path, at the same 9 distinct states, and the drawing run reaches 33 states again.
+The shortest failure is one minimize. The window is still floating and also hidden. `views` is 1 and `hidden` is 1. Restore both files. The rule holds again, on the same 11 states.
 
 A failure you can walk through the Go functions, one action per step, is a bug in the code. A failure you cannot walk is a mistake in the model. Fix the model. Leave `OneListAndNoHiddenFocus` as written so a real failure stays visible.
 
@@ -92,6 +82,6 @@ When the code moved and this skill was not used, use `/maintain-formal-verificat
 | `onDestroyView` | `OnDestroyView` |
 | Xwayland associate and dissociate | left out |
 
-Sync commit: `fd01c5345d2cadef9a886000873575b004462726`
+Sync commit: `1c283ab6a88be3291e5ecacd5e77800ce3012551`
 
-That commit is the model and this skill, confirmed against `master` at `183c57a28dd95391af3ad5f4910cd6a06929b14f`. The commit that only records this SHA does not change the model. Do not move the sync commit to it.
+That commit is the model and this skill after the hide and tile fix. The commit that only records this SHA does not change the model. Do not move the sync commit to it.
