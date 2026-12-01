@@ -41,25 +41,13 @@ Each action in `LayerShell.tla` names the function it stands for. One action is 
 
 The model has one output, one layer surface, and one ordinary view. The view stays in the floating list, and the tiled list stays empty, so `restoreFocus` picks that view. It leaves out anchor geometry, popups, clicks, and a second layer surface.
 
-`Map`, `Unmap`, `Commit`, and `Destroy` are separate actions, because the Go handlers do not order unmap before destroy. `updateLayerFocus` runs inside `Map`, inside `Unmap`, and inside `Commit` only when the keyboard-interactivity bit is set. `onDestroyLayerSurface` does not call it.
+`Map`, `Unmap`, `Commit`, and `Destroy` are separate actions, because the Go handlers do not order unmap before destroy. `updateLayerFocus` runs inside `Map`, inside `Unmap`, and inside `Commit` when the layer changes or the keyboard-interactivity bit is set. `onDestroyLayerSurface` does not call it. The keep check allows on-demand on any layer, and exclusive only on overlay or top.
 
 ## What the last run found
 
-The rule breaks. TLC searched the whole graph on the drawing run. 53 distinct states, 508 steps. The shortest failure is 4 steps.
+Nothing. TLC searched the whole graph. 49 distinct states. `LayerFocusReturns` holds.
 
-0. The window has the keyboard.
-1. `onNewLayerSurface` creates the panel on the background layer. It is unmapped, its interactivity is none, and the window keeps the keyboard.
-2. `onLayerSurfaceCommit` moves it to the top layer and sets exclusive keyboard. The surface is still unmapped, so `exclusiveLayer` does not see it, and the window keeps the keyboard.
-3. The map listener calls `updateLayerFocus`. `exclusiveLayer` finds it, and `focusLayer` gives it the keyboard. `prevFocus` becomes the window.
-4. `onLayerSurfaceCommit` moves it to the background layer. The keyboard-interactivity bit is clear, so `updateLayerFocus` does not run. The panel is mapped, its interactivity is still exclusive, and it keeps the keyboard. The window does not get it back.
-
-That last commit can happen. A client may call `set_layer` and commit while the buffer stays attached. The handler moves the surface whenever `current.Layer` differs, and it calls `updateLayerFocus` only when the keyboard-interactivity bit is set. Those are different bits.
-
-Setting the keyboard bit on that same commit, while leaving the value exclusive, reaches the same state. `exclusiveLayer` only searches the overlay and top lists. The keep check in `updateLayerFocus` then returns because the surface is mapped and its interactivity is not none. It does not require an exclusive surface to sit on overlay or top.
-
-The surface is in one list at every state of this path. A separate check of that list conjunct, on this same model, found no break. The failure is the keyboard half.
-
-The chart draws three labels: the window has the keyboard, the panel has the keyboard, and the panel keeps the keyboard. The last label breaks `LayerFocusReturns`. The chart hides 416 steps that stay inside one label, such as a commit that leaves the keyboard on the window. Those steps are in the 53 states. The four steps above are drawn.
+Before the fix, a mapped exclusive panel kept the keyboard after a commit moved it to the background. `onLayerSurfaceCommit` now calls `updateLayerFocus` when the layer changes. `layerMayKeepKeyboard` keeps an exclusive keyboard only on the top and overlay layers, and keeps an on-demand keyboard on any layer.
 
 ## Prove a break, then put it back
 
@@ -69,7 +57,7 @@ This check was seen to fail on a second edit as well. To see that one:
 2. In `Map`, give the layer the keyboard directly. That is the same change in the model. Do not change the invariant.
 3. Read `/statechart` on the spec.
 
-The shortest failure is: a panel is created on the background layer, the initial commit leaves interactivity at none, the panel is mapped and takes the keyboard. It is mapped, its interactivity is none, and it has the keyboard. Restore both files. The background-layer failure returns, on the same 53 states.
+The shortest failure is: a panel is created on the background layer, the initial commit leaves interactivity at none, the panel is mapped and takes the keyboard. It is mapped, its interactivity is none, and it has the keyboard. Restore both files. The rule holds again, on the same 49 states.
 
 A failure you can walk through the Go functions, one action per step, is a bug in the code. A failure you cannot walk is a mistake in the model. Fix the model. Do not weaken `LayerFocusReturns` so a real failure disappears. Do not change the Go to make this check pass unless the user asks.
 
@@ -100,6 +88,6 @@ When the code moved and this skill was not used, use `/maintain-formal-verificat
 | `removeLayerSurface` | list update inside `Commit` and `Destroy` |
 | `exclusiveLayer`, `focusLayer`, `updateLayerFocus`, `restoreFocus` | focus update inside `Map`, `Unmap`, and `Commit` when the keyboard bit is set |
 
-Sync commit: `5437ba0b7639596dbd3443a7261eaa625be23465`
+Sync commit: `f4f4fe43f2a843a7cc4a741c20863961b87980fa`
 
-That commit is the model and this skill, confirmed against `master` at `183c57a28dd95391af3ad5f4910cd6a06929b14f`. The commit that only records this SHA does not change the model. Do not move the sync commit to it.
+That commit is the model and this skill after the layer-focus fix. The commit that only records this SHA does not change the model. Do not move the sync commit to it.
