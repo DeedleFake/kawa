@@ -41,7 +41,6 @@ func (server *Server) presentBounds(view *View, now time.Time) geom.Rect[float64
 	return tw.anim.Rect(now, tw.fromBounds, tw.toBounds)
 }
 
-// beginBoundsTween morphs presented bounds from from to to.
 func (server *Server) beginBoundsTween(view *View, from, to geom.Rect[float64], ease anim.Ease) {
 	if from.Eq(to) {
 		return

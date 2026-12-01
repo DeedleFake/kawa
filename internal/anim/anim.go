@@ -30,11 +30,17 @@ func InOutCubic(t float64) float64 {
 	return 1 - u*u*u/2
 }
 
-// Anim is a time window plus an optional easing curve.
 type Anim struct {
 	Start    time.Time
 	Duration time.Duration
-	Ease     Ease // nil means Linear
+	Ease     Ease
+}
+
+func (a Anim) ease() Ease {
+	if a.Ease != nil {
+		return a.Ease
+	}
+	return Linear
 }
 
 func (a Anim) Progress(now time.Time) float64 {
@@ -48,11 +54,7 @@ func (a Anim) Progress(now time.Time) float64 {
 	if t >= 1 {
 		return 1
 	}
-	ease := a.Ease
-	if ease == nil {
-		ease = Linear
-	}
-	return ease(t)
+	return a.ease()(t)
 }
 
 func (a Anim) Done(now time.Time) bool {
