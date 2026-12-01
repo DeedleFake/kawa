@@ -46,7 +46,7 @@ type View struct {
 	// wasn't allowed to be. It's cleared once the view gets focus.
 	attention bool
 
-	tween Tween
+	tween boundsTween
 
 	popups []*Popup
 
@@ -114,9 +114,12 @@ func (view *View) isPopupSurface(surface wlr.Surface) (ok bool) {
 	return false
 }
 
-func surfaceBounds(s wlr.Surface) geom.Rect[int] {
-	c := s.Current()
-	return geom.Rt(0, 0, c.Width(), c.Height())
+// surfaceBounds returns the bounds of s in layout coordinates, given
+// the position of the surface that s was iterated from.
+func surfaceBounds(s wlr.IterSurface, origin geom.Point[float64]) geom.Rect[float64] {
+	c := s.Surface.Current()
+	r := geom.Rt(0, 0, c.Width(), c.Height()).Add(geom.Pt(s.X, s.Y)).Add(geom.PConv[int](origin))
+	return geom.RConv[float64](r)
 }
 
 type Popup struct {
@@ -378,7 +381,6 @@ func (server *Server) addXDGToplevel(surface wlr.XDGSurface) {
 }
 
 func (server *Server) onDestroyView(view *View) {
-	server.cancelTween(view)
 	view.Release()
 
 	// A mode that is still holding on to the view, such as an

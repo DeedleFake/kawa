@@ -8,7 +8,6 @@ import (
 	"strings"
 	"syscall"
 
-	"deedles.dev/kawa/internal/anim"
 	"deedles.dev/kawa/internal/bg"
 	"deedles.dev/kawa/internal/output"
 	"deedles.dev/wlr"
@@ -63,7 +62,6 @@ type Server struct {
 	activation           wlr.XDGActivationV1
 
 	outputs []*Output
-	anims   []anim.Anim
 	//inputs    []wlr.InputDevice
 	pointers  []wlr.Pointer
 	keyboards []*Keyboard

@@ -1,97 +1,81 @@
-package anim
+package anim_test
 
 import (
-	"math"
 	"testing"
 	"time"
 
+	"deedles.dev/kawa/internal/anim"
 	"deedles.dev/ximage/geom"
 )
 
-func TestProgressClamp(t *testing.T) {
-	start := time.Unix(0, 0)
-	a := Anim{Start: start, Duration: 100 * time.Millisecond}
+func TestTiming(t *testing.T) {
+	start := time.Unix(100, 0)
+	timing := anim.Timing{
+		Start:    start,
+		Duration: 100 * time.Millisecond,
+		Ease:     func(t float64) float64 { return t * t },
+	}
 
-	if g := a.Progress(start.Add(-time.Second)); g != 0 {
-		t.Fatalf("before start: got %v, want 0", g)
+	tests := []struct {
+		at       time.Duration
+		progress float64
+		done     bool
+	}{
+		{at: -time.Second, progress: 0},
+		{at: 0, progress: 0},
+		{at: 50 * time.Millisecond, progress: 0.25},
+		{at: 100 * time.Millisecond, progress: 1, done: true},
+		{at: time.Second, progress: 1, done: true},
 	}
-	if g := a.Progress(start); g != 0 {
-		t.Fatalf("at start: got %v, want 0", g)
-	}
-	mid := a.Progress(start.Add(50 * time.Millisecond))
-	if mid <= 0 || mid >= 1 {
-		t.Fatalf("mid: got %v, want in (0,1)", mid)
-	}
-	if g := a.Progress(start.Add(100 * time.Millisecond)); g != 1 {
-		t.Fatalf("at end: got %v, want 1", g)
-	}
-	if g := a.Progress(start.Add(time.Second)); g != 1 {
-		t.Fatalf("after end: got %v, want 1", g)
+	for _, test := range tests {
+		now := start.Add(test.at)
+		if p := timing.Progress(now); p != test.progress {
+			t.Errorf("Progress at %v = %v, want %v", test.at, p, test.progress)
+		}
+		if done := timing.Done(now); done != test.done {
+			t.Errorf("Done at %v = %v, want %v", test.at, done, test.done)
+		}
 	}
 }
 
-func TestDone(t *testing.T) {
-	start := time.Unix(0, 0)
-	a := Anim{Start: start, Duration: 100 * time.Millisecond}
-	if a.Done(start.Add(99 * time.Millisecond)) {
-		t.Fatal("not done before duration")
+func TestZeroTimingIsDone(t *testing.T) {
+	var timing anim.Timing
+	now := time.Now()
+	if !timing.Done(now) {
+		t.Error("zero Timing is not done")
 	}
-	if !a.Done(start.Add(100 * time.Millisecond)) {
-		t.Fatal("done at duration")
-	}
-	if !((Anim{}).Done(start)) {
-		t.Fatal("zero Anim is done")
-	}
-	if !(Anim{Start: start, Duration: -time.Millisecond}).Done(start) {
-		t.Fatal("negative duration is done")
+	if p := timing.Progress(now); p != 1 {
+		t.Errorf("zero Timing Progress = %v, want 1", p)
 	}
 }
 
-func TestValueAndRect(t *testing.T) {
-	start := time.Unix(0, 0)
-	a := Anim{Start: start, Duration: 100 * time.Millisecond}
-
-	if g := a.Value(start, 10, 20); g != 10 {
-		t.Fatalf("value at start: got %v, want 10", g)
+func TestOutCubic(t *testing.T) {
+	if p := anim.OutCubic(0); p != 0 {
+		t.Errorf("OutCubic(0) = %v, want 0", p)
 	}
-	if g := a.Value(start.Add(100*time.Millisecond), 10, 20); g != 20 {
-		t.Fatalf("value at end: got %v, want 20", g)
+	if p := anim.OutCubic(1); p != 1 {
+		t.Errorf("OutCubic(1) = %v, want 1", p)
 	}
+	if p := anim.OutCubic(0.5); p != 0.875 {
+		t.Errorf("OutCubic(0.5) = %v, want 0.875", p)
+	}
+}
 
+func TestRect(t *testing.T) {
 	from := geom.Rt[float64](0, 0, 10, 20)
 	to := geom.Rt[float64](10, 20, 30, 60)
-	got := a.Rect(start.Add(50*time.Millisecond), from, to)
-	want := geom.Rt[float64](5, 10, 20, 40)
-	if !got.Eq(want) {
-		t.Fatalf("rect mid: got %#v, want %#v", got, want)
-	}
-	got = a.Rect(start.Add(100*time.Millisecond), from, to)
-	if !got.Eq(to) {
-		t.Fatalf("rect end: got %#v, want %#v", got, to)
-	}
-}
 
-func TestEaseEndpoints(t *testing.T) {
-	for name, ease := range map[string]Ease{
-		"linear":   Linear,
-		"outCubic": OutCubic,
-		"inCubic":  InCubic,
-		"inOut":    InOutCubic,
-	} {
-		if g := ease(0); g != 0 {
-			t.Fatalf("%s(0)=%v, want 0", name, g)
-		}
-		if g := ease(1); math.Abs(g-1) > 1e-12 {
-			t.Fatalf("%s(1)=%v, want 1", name, g)
-		}
+	tests := []struct {
+		p    float64
+		want geom.Rect[float64]
+	}{
+		{p: 0, want: from},
+		{p: 0.5, want: geom.Rt[float64](5, 10, 20, 40)},
+		{p: 1, want: to},
 	}
-}
-
-func TestNilEaseIsLinear(t *testing.T) {
-	start := time.Unix(0, 0)
-	a := Anim{Start: start, Duration: 100 * time.Millisecond}
-	got := a.Progress(start.Add(25 * time.Millisecond))
-	if got != 0.25 {
-		t.Fatalf("nil Ease mid: got %v, want 0.25", got)
+	for _, test := range tests {
+		if got := anim.Rect(from, to, test.p); got != test.want {
+			t.Errorf("Rect at %v = %v, want %v", test.p, got, test.want)
+		}
 	}
 }

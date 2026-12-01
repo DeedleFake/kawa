@@ -1,3 +1,4 @@
+// Package anim moves values over time.
 package anim
 
 import (
@@ -6,71 +7,45 @@ import (
 	"deedles.dev/ximage/geom"
 )
 
-// Ease maps progress in [0,1] to a curved value in [0,1].
+// Ease maps linear progress in [0, 1] to eased progress. It must map 0
+// to 0 and 1 to 1.
 type Ease func(t float64) float64
 
-func Linear(t float64) float64 {
-	return t
-}
-
+// OutCubic starts fast and slows down into the end.
 func OutCubic(t float64) float64 {
 	u := 1 - t
 	return 1 - u*u*u
 }
 
-func InCubic(t float64) float64 {
-	return t * t * t
-}
-
-func InOutCubic(t float64) float64 {
-	if t < 0.5 {
-		return 4 * t * t * t
-	}
-	u := -2*t + 2
-	return 1 - u*u*u/2
-}
-
-type Anim struct {
+// Timing is when an animation runs and how its progress curves.
+type Timing struct {
 	Start    time.Time
 	Duration time.Duration
 	Ease     Ease
 }
 
-func (a Anim) ease() Ease {
-	if a.Ease != nil {
-		return a.Ease
-	}
-	return Linear
+// Done reports whether the animation has finished by now. The zero
+// Timing is always done.
+func (t Timing) Done(now time.Time) bool {
+	return !now.Before(t.Start.Add(t.Duration))
 }
 
-func (a Anim) Progress(now time.Time) float64 {
-	if a.Duration <= 0 {
+// Progress returns the eased progress at now, which is 0 until Start
+// and 1 once the animation is done.
+func (t Timing) Progress(now time.Time) float64 {
+	if t.Done(now) {
 		return 1
 	}
-	t := float64(now.Sub(a.Start)) / float64(a.Duration)
-	if t <= 0 {
+	if now.Before(t.Start) {
 		return 0
 	}
-	if t >= 1 {
-		return 1
+	return t.Ease(float64(now.Sub(t.Start)) / float64(t.Duration))
+}
+
+// Rect returns the rectangle at progress p of the way from from to to.
+func Rect(from, to geom.Rect[float64], p float64) geom.Rect[float64] {
+	return geom.Rect[float64]{
+		Min: from.Min.Add(to.Min.Sub(from.Min).Mul(p)),
+		Max: from.Max.Add(to.Max.Sub(from.Max).Mul(p)),
 	}
-	return a.ease()(t)
-}
-
-func (a Anim) Done(now time.Time) bool {
-	return a.Duration <= 0 || !now.Before(a.Start.Add(a.Duration))
-}
-
-func (a Anim) Value(now time.Time, from, to float64) float64 {
-	return from + (to-from)*a.Progress(now)
-}
-
-func (a Anim) Rect(now time.Time, from, to geom.Rect[float64]) geom.Rect[float64] {
-	t := a.Progress(now)
-	return geom.Rt(
-		from.Min.X+(to.Min.X-from.Min.X)*t,
-		from.Min.Y+(to.Min.Y-from.Min.Y)*t,
-		from.Max.X+(to.Max.X-from.Max.X)*t,
-		from.Max.Y+(to.Max.Y-from.Max.Y)*t,
-	)
 }
