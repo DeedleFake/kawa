@@ -424,6 +424,7 @@ func (server *Server) onMapView(view *View) {
 			server.startBorderResizeFrom(view, wlr.EdgeNone, *nv)
 		} else {
 			server.focusView(view, view.Surface())
+			server.startMapTween(view)
 		}
 		return
 	}
@@ -440,6 +441,7 @@ func (server *Server) onMapView(view *View) {
 	if activate {
 		server.focusView(view, view.Surface())
 	}
+	server.startMapTween(view)
 }
 
 func (server *Server) addView(view *View) {
@@ -639,6 +641,7 @@ func (server *Server) unhideView(view *View) {
 	server.views = append(server.views, view)
 	server.focusView(view, view.Surface())
 	view.SetMinimized(false)
+	server.startUnhideTween(view)
 }
 
 // removeHidden removes the view at index i from the hidden list, along
