@@ -22,6 +22,8 @@ Read the diff for any of these in `internal/kawa/view.go`:
 
 A change that only renames a local, or that edits borders, titles, or layout math, does not touch this check. Anything that changes which list a window is in, or that changes who has the keyboard, does.
 
+Presentation tweens (`View.tween`, `present.go`, render sampling) are out of model scope. Logical list and focus steps must still match the named actions.
+
 ## The check
 
 The question is whether one window can be left in two lists, listed twice, deleted from a list it is not in, or hidden while it still has the keyboard. That is a model-checking question. The model is TLA+. TLC is the checker. Java 21 is enough. The pinned jar is TLC 1.7.4.
