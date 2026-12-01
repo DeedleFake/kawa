@@ -6,13 +6,13 @@ import (
 	"deedles.dev/ximage/geom"
 )
 
+// Tween is one in-flight presentation. The zero value is idle.
 type Tween struct {
-	anim                Anim
-	fromAlpha, toAlpha  float64
-	fromBounds          geom.Rect[float64]
-	toBounds            geom.Rect[float64]
-	hasAlpha, hasBounds bool
-	drawWhileHidden bool
+	anim                 Anim
+	fromAlpha, toAlpha   float64
+	fromBounds, toBounds geom.Rect[float64]
+	hasAlpha, hasBounds  bool
+	drawWhileHidden      bool
 }
 
 func (t *Tween) armed() bool {
@@ -28,6 +28,9 @@ func (server *Server) animationsOn() bool {
 }
 
 func (server *Server) beginTween(view *View, tw Tween) {
+	if !server.animationsOn() {
+		return
+	}
 	view.tween = tw
 	server.scheduleAnimFrames()
 }
@@ -52,69 +55,36 @@ func (server *Server) sampleTween(view *View, now time.Time) (alpha float64, bou
 	return alpha, bounds
 }
 
-func (server *Server) startMapTween(view *View) {
+// beginAlphaTween starts an opacity tween. from is taken from the
+// current sample when a tween is already live, otherwise 1.
+func (server *Server) beginAlphaTween(view *View, to float64, ease Ease, drawWhileHidden bool) {
 	if !server.animationsOn() {
 		return
 	}
 	now := time.Now()
-	server.beginTween(view, Tween{
-		anim: Anim{
-			Start:    now,
-			Duration: server.AnimDuration,
-			Ease:     EaseOutCubic,
-		},
-		fromAlpha: 0,
-		toAlpha:   1,
-		hasAlpha:  true,
-	})
-}
-
-func (server *Server) startUnhideTween(view *View) {
-	if !server.animationsOn() {
-		return
+	from := 1.0
+	if view.tween.armed() {
+		from, _ = server.sampleTween(view, now)
 	}
-	now := time.Now()
-	from, _ := server.sampleTween(view, now)
 	server.beginTween(view, Tween{
 		anim: Anim{
 			Start:    now,
 			Duration: server.AnimDuration,
-			Ease:     EaseOutCubic,
+			Ease:     ease,
 		},
-		fromAlpha: from,
-		toAlpha:   1,
-		hasAlpha:  true,
+		fromAlpha:       from,
+		toAlpha:         to,
+		hasAlpha:        true,
+		drawWhileHidden: drawWhileHidden,
 	})
 }
 
-func (server *Server) startHideTween(view *View) {
-	if !server.animationsOn() {
-		return
-	}
-	now := time.Now()
-	from, _ := server.sampleTween(view, now)
-	server.beginTween(view, Tween{
-		anim: Anim{
-			Start:    now,
-			Duration: server.AnimDuration,
-			Ease:     EaseInCubic,
-		},
-		fromAlpha:     from,
-		toAlpha:       0,
-		hasAlpha:      true,
-		drawWhileHidden: true,
-	})
-}
-
-func (server *Server) startBoundsTween(view *View, from, to geom.Rect[float64]) {
+// beginBoundsTween morphs presented bounds from from to to.
+func (server *Server) beginBoundsTween(view *View, from, to geom.Rect[float64], ease Ease) {
 	if !server.animationsOn() {
 		return
 	}
 	if from.Eq(to) {
-		return
-	}
-	if server.targetView() == view {
-		server.cancelTween(view)
 		return
 	}
 	now := time.Now()
@@ -125,23 +95,12 @@ func (server *Server) startBoundsTween(view *View, from, to geom.Rect[float64]) 
 		anim: Anim{
 			Start:    now,
 			Duration: server.AnimDuration,
-			Ease:     EaseInOutCubic,
+			Ease:     ease,
 		},
 		fromBounds: from,
 		toBounds:   to,
 		hasBounds:  true,
 	})
-}
-
-func (server *Server) animateLayoutTo(out *Output, view *View, r geom.Rect[float64]) {
-	now := time.Now()
-	from := server.presentBounds(view, now)
-	server.resizeViewTo(out, view, r)
-	if server.targetView() == view {
-		server.cancelTween(view)
-		return
-	}
-	server.startBoundsTween(view, from, view.Bounds())
 }
 
 func (server *Server) tickTweens(now time.Time) bool {

@@ -424,7 +424,6 @@ func (server *Server) onMapView(view *View) {
 			server.startBorderResizeFrom(view, wlr.EdgeNone, *nv)
 		} else {
 			server.focusView(view, view.Surface())
-			server.startMapTween(view)
 		}
 		return
 	}
@@ -441,7 +440,6 @@ func (server *Server) onMapView(view *View) {
 	if activate {
 		server.focusView(view, view.Surface())
 	}
-	server.startMapTween(view)
 }
 
 func (server *Server) addView(view *View) {
@@ -599,7 +597,6 @@ func (server *Server) hideView(view *View) {
 	if server.focusedView() == view {
 		server.focusNextVisible()
 	}
-	server.startHideTween(view)
 }
 
 // focusNextVisible gives the keyboard to the top floating window, or the
@@ -642,7 +639,6 @@ func (server *Server) unhideView(view *View) {
 	server.views = append(server.views, view)
 	server.focusView(view, view.Surface())
 	view.SetMinimized(false)
-	server.startUnhideTween(view)
 }
 
 // removeHidden removes the view at index i from the hidden list, along
@@ -700,7 +696,7 @@ func (server *Server) untileView(view *View, restore bool) {
 
 	view.SetMaximized(false, false)
 	if restore && !view.Restore.IsZero() {
-		server.animateLayoutTo(nil, view, view.Restore)
+		server.resizeViewTo(nil, view, view.Restore)
 	}
 }
 
@@ -720,7 +716,7 @@ func (server *Server) layoutTiles(out *Output) {
 	tiles := geom.TiledRows(len(server.tiled), or, 4)
 	for i, tile := range xiter.Enumerate(tiles) {
 		tile = tile.Inset(3 * WindowBorder)
-		server.animateLayoutTo(out, server.tiled[i], tile)
+		server.resizeViewTo(out, server.tiled[i], tile)
 	}
 }
 

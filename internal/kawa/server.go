@@ -44,11 +44,14 @@ type Server struct {
 	Background string
 	// BackgroundScale is how Background is fitted to each output.
 	BackgroundScale bg.Scale
-	// Animate enables presentation tweens for map, hide, unhide, and
-	// tile layout. Logical list membership and configures stay immediate.
+	// Animate is the master switch for presentation tweens started
+	// through the animation helpers. Logical list membership and
+	// configures stay immediate either way. No transitions start
+	// tweens yet; this only gates the helpers.
 	Animate bool
-	// AnimDuration is how long each presentation tween runs. Zero or
-	// negative disables tweens even when Animate is true.
+	// AnimDuration is how long each presentation tween runs when one
+	// is started. Zero or negative disables tweens even when Animate
+	// is true.
 	AnimDuration time.Duration
 
 	display wlr.Display

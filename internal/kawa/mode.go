@@ -112,7 +112,6 @@ type inputModeMove struct {
 }
 
 func (server *Server) startMove(view *View) {
-	server.cancelTween(view)
 	server.setCursor("grabbing")
 	server.focusView(view, view.Surface())
 
@@ -174,7 +173,6 @@ func (server *Server) startBorderResize(view *View, edges wlr.Edges) {
 }
 
 func (server *Server) startBorderResizeFrom(view *View, edges wlr.Edges, from geom.Rect[float64]) {
-	server.cancelTween(view)
 	view.SetResizing(true)
 	server.focusView(view, view.Surface())
 	server.inputMode = &inputModeBorderResize{
@@ -331,7 +329,6 @@ type inputModeResize struct {
 }
 
 func (server *Server) startResize(view *View) {
-	server.cancelTween(view)
 	server.setCursor("top_left_corner")
 	server.inputMode = &inputModeResize{
 		view: view,
