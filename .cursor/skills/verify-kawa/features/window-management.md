@@ -5,7 +5,7 @@ The main menu's `Move`, `Resize`, `Close`, and `Hide` act on a window you pick w
 ## Sub-features
 
 - `move` — `Move`, then right-press a window and drag; it follows the pointer until release. Right-press on a server-side border does the same without the menu.
-- `resize` — `Resize`, then right-click a window and right-drag a new box. The window takes the box on release.
+- `resize` — `Resize`, then right-click a window and right-drag a new box. The box switches to a live resize on the next motion after the minimum size. Release alone does not apply a size.
 - `border-resize` — left-press on a server-side border drags that edge or corner (not while tiled).
 - `client-move` — a client move or resize request (GTK headerbar drag, CSD edge) starts the same interaction.
 - `close` — `Close`, then right-click a window: XDG windows get `close`, X11 windows `WM_DELETE_WINDOW`. kawa reaps its exited children.
@@ -32,4 +32,4 @@ Preconditions: `compositor-boot` proven; one or two windows from `New` (window-m
 
 - `Resize` shows a box until it passes the minimum size, then switches to resizing the window, which only applies on the next motion. Without one extra pointer motion before release, the window keeps its old size.
 - A right-press on a window's border starts a move, not the menu. Open the menu from the bar or empty desktop.
-- After `Hide`, the hidden window keeps keyboard focus and its title stays in the bar; keys typed then still reach it. That is a product bug, not harness drift; click another window before typing.
+- After `Hide`, the keyboard moves to the top floating window, else the top tiled window, else nobody. With one window the bar title clears. A second `Hide` of a window that is already hidden does nothing. `focusView` does not give the keyboard to a hidden window.

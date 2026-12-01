@@ -1,13 +1,13 @@
 # Layer shell
 
-kawa implements `zwlr_layer_shell_v1` (`internal/kawa/layers.go`) for wallpapers, panels, launchers, and notifications. Surfaces with an exclusive zone shrink the area used for new windows and tiling. Top and overlay surfaces that ask for exclusive keyboard get it and give it back when they let go, and layer popups (panel menus) are kept on screen below the status bar and drawn above everything.
+kawa implements `zwlr_layer_shell_v1` (`internal/kawa/layers.go`) for wallpapers, panels, launchers, and notifications. Surfaces with an exclusive zone shrink the area used for new windows and tiling. Top and overlay surfaces that ask for exclusive keyboard get it and give it back when they let go, when they drop keyboard interactivity, or when a commit moves them off those two layers. On-demand keyboard can stay on any layer. Layer popups (panel menus) are kept on screen below the status bar and drawn above the four layers and the windows. The status bar, mode UI, and cursor are painted after the popups.
 
 ## Sub-features
 
 - `layer-background` — background-layer surfaces (`swaybg`) draw under windows. kawa's own `-bg` is not needed.
 - `layer-zone` — exclusive zones (a `waybar` panel) are taken out of the usable area, so the New box, tiling, and popups stay clear of them. Zones are arranged starting from the overlay layer, and the usable area starts below kawa's status bar. `exclusive_zone -1` surfaces use the whole output.
 - `layer-popup` — popups from layer surfaces (`waybar` GTK menus) open on screen and above all layers.
-- `layer-keyboard` — exclusive keyboard on the top and overlay layers (`fuzzel`). Typing goes to it, the bar title is empty, and when it closes focus returns to the window that had it. `on_demand` surfaces get the keyboard when clicked.
+- `layer-keyboard` — exclusive keyboard on the top and overlay layers (`fuzzel`). Typing goes to it, the bar title is empty, and when it closes, drops interactivity, or moves off those two layers, focus returns to the window that had it. `on_demand` surfaces get the keyboard when clicked and can keep it on any layer.
 - `layer-overlay` — overlay notifications (`mako`) sit above windows.
 - Input order: layer popups, then overlay and top layers, then windows, then bottom and background layers.
 

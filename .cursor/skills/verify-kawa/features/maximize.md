@@ -1,6 +1,6 @@
 # Maximize / tiling
 
-Tiled windows share the usable area below the status bar (and any layer-shell exclusive zones) in rows, 15 px in from its edges, and sit under floating windows. The main menu item `Tile` toggles tiling for the window you pick; a client's maximize request does the same. Untiling puts the window back where it was.
+Tiled windows share the usable area below the status bar (and any layer-shell exclusive zones) in rows. Each tile's window geometry is 15 px in from the usable edges. A server-side border is drawn 5 px outside that geometry, so an xclock frame sits closer to the edge than a client-decorated GTK frame. They sit under floating windows. The main menu item `Tile` toggles tiling for a visible window. A client's maximize request does the same, except a hidden mapped window is shown and then tiled, because hide forgets that the window was tiled. Untiling puts the window back where it was.
 
 ## Sub-features
 
@@ -22,7 +22,7 @@ Preconditions: `compositor-boot` proven; one window from `New` (window-menu.md),
 
 - `tile-toggle`: from the bar, pick `Tile` (item 2), then `xdotool mousemove --window "$wid" 480 380 click 3`; `$shot maximize-tiled`. Repeat to untile; `$shot maximize-untiled` shows the old position and size.
 - `tile-rows` and `tile-csd`: tile a second, GTK window; `$shot maximize-two-tiled` shows both side by side with the GTK frame filling its tile.
-- `tile-swap`: pick `Move` (item 3), right-press the left tile, drag onto the right one and release; `$shot maximize-tile-swap` shows them swapped.
+- `tile-swap`: pick `Move` (item 3), right-press the left tile, drag onto the right one. The lists swap while the pointer is moving, not on release. Release only leaves move mode. `$shot maximize-tile-swap` shows them swapped.
 - `request-maximize`: `New` a `gtk3-demo` window, double-click its headerbar (`xdotool mousemove --window "$wid" X Y click --repeat 2 --delay 80 1`); it tiles (`$shot maximize-request`). Double-click again; it returns to its box (`$shot maximize-request-untiled`).
 - Proof is the screenshot, not an internal `SetMaximized` call from a unit test.
 

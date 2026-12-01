@@ -1,6 +1,6 @@
 # Xwayland
 
-kawa starts Xwayland at startup and runs X11 programs as ordinary windows with kawa's own border and title bar. X programs started by `New` land in the New box (kawa matches them by PID), `Close` sends them `WM_DELETE_WINDOW`, and the clipboard and primary selection are shared between X and Wayland clients through the seat.
+kawa starts Xwayland at startup and runs X11 programs as ordinary windows with kawa's own border. The window's title is drawn on the status bar while it is focused, not in a title bar on the window. X programs started by `New` land in the New box (kawa matches them by PID), `Close` sends them `WM_DELETE_WINDOW`, and the clipboard and primary selection are shared between X and Wayland clients through the seat.
 
 ## Sub-features
 
@@ -20,7 +20,7 @@ Preconditions: `compositor-boot` proven with `new-cmd.sh` as `-terms`; `xclock`,
 
 - `xwayland-new`: `echo xclock >"$VERIFY_KAWA_HOME/new-cmd"`, `New` a box. `$shot xwayland-xclock-new` shows the clock in the box with kawa's border and `xclock` in the bar.
 - `xwayland-clipboard` and `xwayland-primary`, with xclock focused (click it first). X → Wayland: `printf x2w | DISPLAY=$XD xclip -selection clipboard -i`, then `wl-paste -n` prints `x2w`. Wayland → X: `wl-copy w2x`, then `DISPLAY=$XD xclip -selection clipboard -o` (and `xsel -b -o`) print `w2x`. Repeat with `-selection primary`, `wl-paste -p`, `wl-copy -p`, and `xsel -p`. Save the four results to `$VERIFY_KAWA_EVIDENCE/xwayland-clipboard.txt`. Run `xclip -i` in the background with its PID recorded; it stays up to serve the selection.
-- `xwayland-close`: `Close`, right-click xclock; its PID exits and `ps --ppid` no longer lists it (`$shot xwayland-closed`).
+- `xwayland-close`: `Close`, right-click xclock; its PID exits and `ps -o pid,cmd --ppid "$(cat "$VERIFY_KAWA_HOME/pids/kawa.pid")"` no longer lists it (`$shot xwayland-closed`).
 
 ## Gotchas
 
