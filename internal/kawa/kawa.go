@@ -186,6 +186,8 @@ func (server *Server) Run(ctx context.Context) error {
 // teardown destroys what init and Run created, in the order that
 // wlroots needs. It also works after init fails partway.
 func (server *Server) teardown() {
+	server.cancelAllTweens()
+
 	// Xwayland goes first, because wlroots restarts it if
 	// DestroyClients takes its client away.
 	server.onNewXwaylandSurfaceListener.Destroy()

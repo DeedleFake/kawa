@@ -14,6 +14,9 @@ type Framer interface {
 }
 
 func (server *Server) onFrame(out *Output) {
+	now := time.Now()
+	live := server.tickTweens(now)
+
 	state := wlr.NewOutputState()
 	defer state.Finish()
 
@@ -31,7 +34,7 @@ func (server *Server) onFrame(out *Output) {
 	server.renderBG(out, pass)
 	server.renderLayer(out, pass, wlr.LayerShellV1LayerBackground)
 	server.renderLayer(out, pass, wlr.LayerShellV1LayerBottom)
-	server.renderViews(out, pass)
+	server.renderViews(out, pass, now)
 	server.renderNewViews(out, pass)
 	server.renderLayer(out, pass, wlr.LayerShellV1LayerTop)
 	server.renderLayer(out, pass, wlr.LayerShellV1LayerOverlay)
@@ -44,6 +47,10 @@ func (server *Server) onFrame(out *Output) {
 
 	pass.Submit()
 	out.Output.CommitState(state)
+
+	if live {
+		server.scheduleAnimFrames()
+	}
 }
 
 // toOutputLocal converts a layout-space rect to an output-local image.Rectangle.
@@ -71,53 +78,75 @@ func (server *Server) renderBG(out *Output, pass wlr.RenderPass) {
 	)
 }
 
-func (server *Server) renderViews(out *Output, pass wlr.RenderPass) {
+func (server *Server) renderViews(out *Output, pass wlr.RenderPass, now time.Time) {
 	for _, view := range server.tiled {
-		if !view.Mapped() {
+		if !server.shouldDrawView(view) {
 			continue
 		}
-
-		server.renderView(out, pass, view)
+		server.renderView(out, pass, view, now)
 	}
 
 	for _, view := range server.views {
-		if !view.Mapped() {
+		if !server.shouldDrawView(view) {
 			continue
 		}
+		server.renderView(out, pass, view, now)
+	}
 
-		server.renderView(out, pass, view)
+	for _, view := range server.hidden {
+		if !server.shouldDrawView(view) {
+			continue
+		}
+		server.renderView(out, pass, view, now)
 	}
 }
 
-func (server *Server) renderView(out *Output, pass wlr.RenderPass, view *View) {
+func (server *Server) renderView(out *Output, pass wlr.RenderPass, view *View, now time.Time) {
 	// A window that draws its own decorations still gets a border while
 	// it wants attention, or there would be nothing to show it.
 	if !view.CSD || view.attention {
-		server.renderViewBorder(out, pass, view)
+		server.renderViewBorder(out, pass, view, now)
 	}
-	server.renderViewSurfaces(out, pass, view)
+	server.renderViewSurfaces(out, pass, view, now)
 }
 
-func (server *Server) renderViewBorder(out *Output, pass wlr.RenderPass, view *View) {
-	color := ColorInactiveBorder
+func (server *Server) renderViewBorder(out *Output, pass wlr.RenderPass, view *View, now time.Time) {
+	c := ColorInactiveBorder
 	if view.Activated() {
-		color = ColorActiveBorder
+		c = ColorActiveBorder
 	}
 	if view.attention {
-		color = ColorSelectionBox
+		c = ColorSelectionBox
 	}
 	if server.targetView() == view {
-		color = ColorSelectionBox
+		c = ColorSelectionBox
 	}
 
-	r := view.Bounds().Inset(-WindowBorder)
-	server.renderRectBorder(out, pass, geom.RConv[float64](r), color)
+	alpha := server.presentAlpha(view, now)
+	r := server.presentBounds(view, now).Inset(-WindowBorder)
+	server.renderRectBorder(out, pass, geom.RConv[float64](r), applyAlpha(c, alpha))
 }
 
-func (server *Server) renderViewSurfaces(out *Output, pass wlr.RenderPass, view *View) {
+func (server *Server) renderViewSurfaces(out *Output, pass wlr.RenderPass, view *View, now time.Time) {
+	alpha := float32(server.presentAlpha(view, now))
+	pb := server.presentBounds(view, now)
+	lb := view.Bounds()
+	sx, sy := 1.0, 1.0
+	if lb.Dx() != 0 {
+		sx = pb.Dx() / lb.Dx()
+	}
+	if lb.Dy() != 0 {
+		sy = pb.Dy() / lb.Dy()
+	}
+	sc := view.surfaceCoords()
+
 	for s := range view.Surfaces() {
-		p := geom.Pt(s.X, s.Y)
-		server.renderSurface(out, pass, s.Surface, geom.PConv[int](view.surfaceCoords()).Add(p))
+		sp := sc.Add(geom.Pt(float64(s.X), float64(s.Y)))
+		rel := sp.Sub(view.Coords)
+		dstMin := pb.Min.Add(geom.Pt(rel.X*sx, rel.Y*sy))
+		sb := surfaceBounds(s.Surface)
+		dst := geom.Rt(0, 0, float64(sb.Dx())*sx, float64(sb.Dy())*sy).Add(dstMin)
+		server.renderSurfaceDst(out, pass, s.Surface, dst, alpha)
 	}
 }
 
@@ -158,11 +187,11 @@ func (server *Server) renderLayerPopups(out *Output, pass wlr.RenderPass) {
 	}
 }
 
-func (server *Server) renderRectBorder(out *Output, pass wlr.RenderPass, r geom.Rect[float64], color color.Color) {
-	pass.AddRect(server.toOutputLocal(out, geom.Rt(0, 0, WindowBorder, r.Dy()).Add(r.Min)), color, wlr.BlendModePremultiplied)
-	pass.AddRect(server.toOutputLocal(out, geom.Rt(0, 0, WindowBorder, r.Dy()).Add(geom.Pt(r.Max.X-WindowBorder, r.Min.Y))), color, wlr.BlendModePremultiplied)
-	pass.AddRect(server.toOutputLocal(out, geom.Rt(0, 0, r.Dx(), WindowBorder).Add(r.Min)), color, wlr.BlendModePremultiplied)
-	pass.AddRect(server.toOutputLocal(out, geom.Rt(0, 0, r.Dx(), WindowBorder).Add(geom.Pt(r.Min.X, r.Max.Y-WindowBorder))), color, wlr.BlendModePremultiplied)
+func (server *Server) renderRectBorder(out *Output, pass wlr.RenderPass, r geom.Rect[float64], c color.Color) {
+	pass.AddRect(server.toOutputLocal(out, geom.Rt(0, 0, WindowBorder, r.Dy()).Add(r.Min)), c, wlr.BlendModePremultiplied)
+	pass.AddRect(server.toOutputLocal(out, geom.Rt(0, 0, WindowBorder, r.Dy()).Add(geom.Pt(r.Max.X-WindowBorder, r.Min.Y))), c, wlr.BlendModePremultiplied)
+	pass.AddRect(server.toOutputLocal(out, geom.Rt(0, 0, r.Dx(), WindowBorder).Add(r.Min)), c, wlr.BlendModePremultiplied)
+	pass.AddRect(server.toOutputLocal(out, geom.Rt(0, 0, r.Dx(), WindowBorder).Add(geom.Pt(r.Min.X, r.Max.Y-WindowBorder))), c, wlr.BlendModePremultiplied)
 }
 
 func (server *Server) renderSelectionBox(out *Output, pass wlr.RenderPass, r geom.Rect[float64]) {
@@ -182,20 +211,28 @@ func (server *Server) renderSelectionBox(out *Output, pass wlr.RenderPass, r geo
 }
 
 func (server *Server) renderSurface(out *Output, pass wlr.RenderPass, s wlr.Surface, p geom.Point[int]) {
+	r := surfaceBounds(s).Add(geom.PConv[int](p))
+	dst := server.toOutputLocal(out, geom.RConv[float64](r))
+	server.addSurfaceTexture(out, pass, s, dst, 1)
+}
+
+func (server *Server) renderSurfaceDst(out *Output, pass wlr.RenderPass, s wlr.Surface, dst geom.Rect[float64], alpha float32) {
+	server.addSurfaceTexture(out, pass, s, server.toOutputLocal(out, dst), alpha)
+}
+
+func (server *Server) addSurfaceTexture(out *Output, pass wlr.RenderPass, s wlr.Surface, dst image.Rectangle, alpha float32) {
 	texture := s.GetTexture()
 	if !texture.Valid() {
 		wlr.Log(wlr.Error, "invalid texture for surface")
 		return
 	}
 
-	r := surfaceBounds(s).Add(geom.PConv[int](p))
-	dst := server.toOutputLocal(out, geom.RConv[float64](r))
 	tr := s.Current().Transform().Invert()
 	pass.AddTexture(
 		texture,
 		image.Rectangle{},
 		dst,
-		1,
+		alpha,
 		tr,
 		wlr.FilterBilinear,
 		wlr.BlendModePremultiplied,
@@ -207,6 +244,12 @@ func (server *Server) renderSurface(out *Output, pass wlr.RenderPass, s wlr.Surf
 	if dst.Overlaps(image.Rect(0, 0, out.Output.Width(), out.Output.Height())) {
 		wlr.PresentationSurfaceTexturedOnOutput(s, out.Output)
 	}
+}
+
+func applyAlpha(c color.Color, alpha float64) color.Color {
+	n := color.NRGBAModel.Convert(c).(color.NRGBA)
+	n.A = uint8(float64(n.A) * alpha)
+	return n
 }
 
 func (server *Server) renderStatusBar(out *Output, pass wlr.RenderPass) {
