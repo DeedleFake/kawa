@@ -7,7 +7,7 @@ import (
 	"deedles.dev/ximage/geom"
 )
 
-func TestBeginTweenRespectsAnimateGate(t *testing.T) {
+func TestBeginTween(t *testing.T) {
 	var server Server
 	var view View
 	tw := Tween{
@@ -22,15 +22,8 @@ func TestBeginTweenRespectsAnimateGate(t *testing.T) {
 	}
 
 	server.beginTween(&view, tw)
-	if view.tween.armed() {
-		t.Fatal("tween armed while Animate is false")
-	}
-
-	server.Animate = true
-	server.AnimDuration = 100 * time.Millisecond
-	server.beginTween(&view, tw)
 	if !view.tween.armed() || !view.tween.hasAlpha {
-		t.Fatal("expected alpha tween when animations are on")
+		t.Fatal("expected alpha tween")
 	}
 
 	server.cancelTween(&view)
@@ -41,20 +34,19 @@ func TestBeginTweenRespectsAnimateGate(t *testing.T) {
 
 func TestBeginAlphaTween(t *testing.T) {
 	var server Server
-	server.Animate = true
-	server.AnimDuration = 100 * time.Millisecond
 	var view View
 
 	server.beginAlphaTween(&view, 0, EaseOutCubic, false)
 	if !view.tween.hasAlpha || view.tween.fromAlpha != 1 || view.tween.toAlpha != 0 {
 		t.Fatalf("alpha tween: %#v", view.tween)
 	}
+	if view.tween.anim.Duration != DefaultAnimDuration {
+		t.Fatalf("duration: got %v, want %v", view.tween.anim.Duration, DefaultAnimDuration)
+	}
 }
 
 func TestBeginBoundsTween(t *testing.T) {
 	var server Server
-	server.Animate = true
-	server.AnimDuration = 100 * time.Millisecond
 	var view View
 	from := geom.Rt(0.0, 0.0, 100.0, 80.0)
 	to := geom.Rt(50.0, 40.0, 200.0, 160.0)

@@ -23,14 +23,7 @@ func (t *Tween) live(now time.Time) bool {
 	return t.armed() && !t.anim.Done(now)
 }
 
-func (server *Server) animationsOn() bool {
-	return server.Animate && server.AnimDuration > 0
-}
-
 func (server *Server) beginTween(view *View, tw Tween) {
-	if !server.animationsOn() {
-		return
-	}
 	view.tween = tw
 	server.scheduleAnimFrames()
 }
@@ -58,9 +51,6 @@ func (server *Server) sampleTween(view *View, now time.Time) (alpha float64, bou
 // beginAlphaTween starts an opacity tween. from is taken from the
 // current sample when a tween is already live, otherwise 1.
 func (server *Server) beginAlphaTween(view *View, to float64, ease Ease, drawWhileHidden bool) {
-	if !server.animationsOn() {
-		return
-	}
 	now := time.Now()
 	from := 1.0
 	if view.tween.armed() {
@@ -69,7 +59,7 @@ func (server *Server) beginAlphaTween(view *View, to float64, ease Ease, drawWhi
 	server.beginTween(view, Tween{
 		anim: Anim{
 			Start:    now,
-			Duration: server.AnimDuration,
+			Duration: DefaultAnimDuration,
 			Ease:     ease,
 		},
 		fromAlpha:       from,
@@ -81,9 +71,6 @@ func (server *Server) beginAlphaTween(view *View, to float64, ease Ease, drawWhi
 
 // beginBoundsTween morphs presented bounds from from to to.
 func (server *Server) beginBoundsTween(view *View, from, to geom.Rect[float64], ease Ease) {
-	if !server.animationsOn() {
-		return
-	}
 	if from.Eq(to) {
 		return
 	}
@@ -94,7 +81,7 @@ func (server *Server) beginBoundsTween(view *View, from, to geom.Rect[float64], 
 	server.beginTween(view, Tween{
 		anim: Anim{
 			Start:    now,
-			Duration: server.AnimDuration,
+			Duration: DefaultAnimDuration,
 			Ease:     ease,
 		},
 		fromBounds: from,
