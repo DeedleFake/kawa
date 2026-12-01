@@ -599,6 +599,7 @@ func (server *Server) hideView(view *View) {
 	if server.focusedView() == view {
 		server.focusNextVisible()
 	}
+	server.startHideTween(view)
 }
 
 // focusNextVisible gives the keyboard to the top floating window, or the
