@@ -29,6 +29,8 @@ func main() {
 	flag.StringVar(&server.Background, "bg", "", "background image")
 	flag.TextVar(&server.BackgroundScale, "bgscale", bg.Stretch, "background image scaling method (stretch, center, fit, fill)")
 	outputConfigs := flag.String("out", "", "output configs (name:x:y[:width:height][:scale][:transform])")
+	flag.BoolVar(&server.Animate, "anim", true, "animate window map/hide and tile layout")
+	flag.DurationVar(&server.AnimDuration, "animdur", kawa.DefaultAnimDuration, "window animation duration")
 	flag.Parse()
 
 	server.Terms = *terms
