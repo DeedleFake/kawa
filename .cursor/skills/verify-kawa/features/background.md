@@ -5,7 +5,7 @@ Optional wallpaper via `-bg PATH` and `-bgscale` (`stretch`, `center`, `fit`, `f
 ## Sub-features
 
 - `bg-load` — decode the image and create a texture.
-- `bg-scale` — `stretch` fills the area ignoring aspect; `center` draws it at natural size, centered; `fill` scales it to fit inside the area, keeping aspect, centered (letterboxed); `fit` is `fill` for an image larger than the area and natural size otherwise.
+- `bg-scale` — `stretch` fills the area ignoring aspect; `center` draws it at natural size, centered; `fill` scales it to fit inside the area, keeping aspect, centered (letterboxed); `fit` is natural size only when the image is strictly smaller than the area under the bar on both axes, and `fill` otherwise.
 - `bg-errors` — a bad path or undecodable file logs `load "…" as background: …` or `decode "…" as background: …` and kawa runs without a background.
 
 ## How to get to it (user POV)
@@ -23,5 +23,5 @@ Preconditions: baseline; two test images, e.g. `ffmpeg -f lavfi -i testsrc=size=
 ## Gotchas
 
 - Take the screenshot a second after launch; right after the ready line the window may not have drawn yet and comes out white.
-- With `fit` and an image smaller than the screen, kawa currently draws the image at the output's top-left corner, partly under the status bar, instead of centering it. That is a product bug; `center` places it correctly.
+- With `fit` and an image strictly smaller than the area under the bar on both axes, kawa draws the image at the output's top-left corner, partly under the status bar, instead of centering it. A 200×100 image on a 1024×768 output does this. That is a product bug; `center` places it correctly. An image that is smaller than the screen but not smaller than that area on both axes is placed like `fill`.
 - Unknown `-bgscale` is rejected during flag parsing: kawa prints `invalid value "..." for flag -bgscale: unknown scaling method: "..."` plus usage and exits with status 2 before starting, so `launch.sh` reports `kawa died before client connect`.

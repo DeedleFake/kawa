@@ -16,7 +16,7 @@ kawa advertises `wp_presentation` and reports each surface as presented when its
 
 Preconditions: `compositor-boot` proven; `gtk4-demo` installed (`/usr/bin/gtk4-demo`, or the `org.gtk.Demo4` flatpak).
 
-- `bgc gtk4 env WAYLAND_DEBUG=1 GDK_BACKEND=wayland gtk4-demo`; `$shot gtk4-demo`.
+- `export WAYLAND_DISPLAY="$VERIFY_KAWA_WAYLAND_DISPLAY"` (env.sh sets `VERIFY_KAWA_WAYLAND_DISPLAY` and does not export `WAYLAND_DISPLAY`), then `bgc gtk4 env WAYLAND_DEBUG=1 GDK_BACKEND=wayland gtk4-demo`; `$shot gtk4-demo`.
 - Count `grep -c 'wp_presentation_feedback#[0-9]*\.presented' "$VERIFY_KAWA_EVIDENCE/gtk4.stderr"`, click a few demo entries (`$shot gtk4-demo-clicked`), count again; the number grows and the bar shows the new title.
 - `presentation-global`: the `wayland-registry` capture lists `wp_presentation`.
 

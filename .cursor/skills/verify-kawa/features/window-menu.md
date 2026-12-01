@@ -10,11 +10,11 @@ Right-pressing empty desktop or the status bar opens the main menu: `New`, `Resi
 - `new-box` — the red-bordered box stays drawn after the drag until a window whose PID matches the child maps, or the child exits (`startNew` in `internal/kawa/mode.go`). A program that exits without a window clears the box.
 - `new-late-map` — a window that maps after the drag ended takes the box and gets keyboard focus. The next click is not swallowed.
 - `new-early-map` — a window that maps while the drag is still going border-resizes with the pointer until release.
-- `new-grandchild` — a window opened by some other process (for example a grandchild after the started program exited) does not match the box. It opens centered on the output, on top but unfocused.
+- `new-grandchild` — a window opened by some other process (for example a grandchild after the started program exited) does not match the box. It opens centered on the output. It is focused only when an activation token kawa allows sets `activateOnMap`. A client that does not ask stays unfocused.
 
 ## How to get to it (user POV)
 
-- Right-click empty desktop or the status bar to open the main menu. A right-press on a window's server-side border starts a move instead, and a press in a window's content goes to that window.
+- Right-click empty desktop or the status bar to open the main menu. A right-press on a window's server-side border starts a move instead, and a press in a window's content goes to that window. With Logo held, a left press anywhere opens `Log Out` and a right press opens the main menu. Neither press is delivered to the window.
 - Choose `New`, then right-drag out a box for the new window.
 - Pass `-terms 'foot,alacritty'` (comma-separated). Each entry is split on whitespace, so an entry can carry arguments, e.g. `-terms 'foot -e htop'`.
 
