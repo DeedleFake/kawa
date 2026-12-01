@@ -700,7 +700,7 @@ func (server *Server) untileView(view *View, restore bool) {
 
 	view.SetMaximized(false, false)
 	if restore && !view.Restore.IsZero() {
-		server.resizeViewTo(nil, view, view.Restore)
+		server.animateLayoutTo(nil, view, view.Restore)
 	}
 }
 
@@ -720,7 +720,7 @@ func (server *Server) layoutTiles(out *Output) {
 	tiles := geom.TiledRows(len(server.tiled), or, 4)
 	for i, tile := range xiter.Enumerate(tiles) {
 		tile = tile.Inset(3 * WindowBorder)
-		server.resizeViewTo(out, server.tiled[i], tile)
+		server.animateLayoutTo(out, server.tiled[i], tile)
 	}
 }
 
