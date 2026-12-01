@@ -21,13 +21,14 @@ Preconditions: `compositor-boot` proven with `-terms weston-terminal` or `new-cm
 
 - `layer-background`: `bgc swaybg swaybg -c '#336633'`; `$shot layer-swaybg`. A right-press on it still opens kawa's menu.
 - `layer-zone`: write `$C/waybar/config` as `{"layer":"top","position":"top","height":30,"exclusive":true,"modules-left":["custom/menu"],"modules-right":["clock"],"custom/menu":{"format":"MENU","menu":"on-click","menu-file":"$C/waybar/menu.xml","menu-actions":{"one":"true"}},"clock":{"format":"{:%H:%M:%S}","interval":1}}` (with `$C` expanded) and `$C/waybar/menu.xml` as a GtkBuilder `GtkMenu` with id `menu` and a few `GtkMenuItem`s. `bgc waybar env XDG_CONFIG_HOME="$C" waybar`. Drag a `New` box that starts above the panel: the window is clamped below it (`$shot layer-waybar-zone`). Tile a window: it starts below the panel (`$shot layer-waybar-tiled`).
-- `layer-popup`: click `MENU` on the panel; the menu opens below it (`$shot layer-waybar-popup`). Press Escape to close it.
+- `layer-popup`: click `MENU` on the panel; the menu opens below it (`$shot layer-waybar-popup`). Click one of its items to close it.
 - `layer-keyboard`: with a terminal focused and no popup open, `printf '[main]\nlayer=overlay\n' >"$C/fuzzel/fuzzel.ini"` and `bgc fuzzel env XDG_CONFIG_HOME="$C" fuzzel`. Type `zzq`: fuzzel filters and the bar title is empty (`$shot layer-fuzzel-exclusive`). Press Escape, type `echo back`: it lands in the terminal (`$shot layer-fuzzel-restored`).
 - `layer-overlay`: `printf 'layer=overlay\nanchor=top-right\ndefault-timeout=0\n' >"$C/mako/config"`, `bgc mako mako -c "$C/mako/config"`, `notify-send hello`; the notification is at the top right, below the panel (`$shot layer-mako`).
 
 ## Gotchas
 
 - Close any popup (waybar menu) before mapping an exclusive-keyboard surface. If an xdg_popup grab is open when fuzzel maps, the keyboard stays with the old window even after the popup closes. That is a product bug; don't record it as a layer-shell pass.
-- A click on empty desktop does not dismiss an open popup. Press Escape, or click the popup's own surface.
+- A click on empty desktop does not dismiss an open popup. Click the popup's own surface.
+- Escape does not close a layer popup: kawa keeps the keyboard on the focused window, so the key goes there (a terminal shows `^[`). Same on `master`. That is a product gap; close the menu by clicking an item.
 - waybar and other GTK clients need a session bus. `launch.sh` starts a private one and exports it in `env.sh`; without it GTK autolaunches a bus on the X display that later runs share.
 - Don't point clients at `~/.config`. Keep configs under `$VERIFY_KAWA_HOME` so runs don't depend on each other.

@@ -98,9 +98,10 @@ gcc -O2 -o "$helper_bin" "$helper_src" $(pkg-config --cflags --libs wayland-clie
 export VERIFY_KAWA_HELPER="$helper_bin"
 
 # activation-client drives xdg-activation (features/activation.md). It needs
-# wayland-protocols for the protocol XML; without it only that helper is missing.
+# wayland-protocols for the protocol XML and wayland-scanner to generate code
+# from it; without them only that helper is missing.
 act_bin="$VERIFY_KAWA_HOME/bin/activation-client"
-if protocols=$(pkg-config --variable=pkgdatadir wayland-protocols 2>/dev/null) && [ -n "$protocols" ]; then
+if protocols=$(pkg-config --variable=pkgdatadir wayland-protocols 2>/dev/null) && [ -n "$protocols" ] && command -v wayland-scanner >/dev/null 2>&1; then
 	gen="$VERIFY_KAWA_HOME/bin/gen"
 	mkdir -p "$gen"
 	for xml in "$protocols/stable/xdg-shell/xdg-shell.xml" "$protocols/staging/xdg-activation/xdg-activation-v1.xml"; do
@@ -113,7 +114,7 @@ if protocols=$(pkg-config --variable=pkgdatadir wayland-protocols 2>/dev/null) &
 		"$gen/xdg-shell-protocol.c" "$gen/xdg-activation-v1-protocol.c" \
 		$(pkg-config --cflags --libs wayland-client)
 else
-	printf 'launch: warning: wayland-protocols not found by pkg-config; activation-client not built\n' >&2
+	printf 'launch: warning: wayland-protocols (pkg-config) or wayland-scanner not found; activation-client not built\n' >&2
 fi
 
 if [ -f "$VERIFY_KAWA_HOME/pids/kawa.pid" ]; then

@@ -1,6 +1,6 @@
 # Window menu / new windows
 
-Right-pressing empty desktop or the status bar opens the main menu: `New`, `Resize`, `Tile`, `Move`, `Close`, `Hide`, then one entry per hidden window. `New` asks for a box, starts the first `-terms` entry that will run (default `sakura`, `alacritty`), and puts the program's window in that box. The box stays on screen until the window maps or the program exits.
+Right-pressing empty desktop or the status bar opens the main menu: `New`, `Resize`, `Tile`, `Move`, `Close`, `Hide`, `Overview`, then one entry per hidden window. `New` asks for a box, starts the first `-terms` entry that will run (default `sakura`, `alacritty`), and puts the program's window in that box. The box stays on screen until the window maps or the program exits.
 
 ## Sub-features
 
