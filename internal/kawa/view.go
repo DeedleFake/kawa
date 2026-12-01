@@ -46,8 +46,6 @@ type View struct {
 	// wasn't allowed to be. It's cleared once the view gets focus.
 	attention bool
 
-	tween Tween
-
 	popups []*Popup
 
 	onMapListener             wlr.Listener
@@ -378,7 +376,6 @@ func (server *Server) addXDGToplevel(surface wlr.XDGSurface) {
 }
 
 func (server *Server) onDestroyView(view *View) {
-	server.cancelTween(view)
 	view.Release()
 
 	// A mode that is still holding on to the view, such as an

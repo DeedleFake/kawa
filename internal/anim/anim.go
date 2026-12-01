@@ -1,4 +1,4 @@
-package kawa
+package anim
 
 import (
 	"time"
@@ -6,22 +6,23 @@ import (
 	"deedles.dev/ximage/geom"
 )
 
+// Ease maps progress in [0,1] to a curved value in [0,1].
 type Ease func(t float64) float64
 
-func EaseLinear(t float64) float64 {
+func Linear(t float64) float64 {
 	return t
 }
 
-func EaseOutCubic(t float64) float64 {
+func OutCubic(t float64) float64 {
 	u := 1 - t
 	return 1 - u*u*u
 }
 
-func EaseInCubic(t float64) float64 {
+func InCubic(t float64) float64 {
 	return t * t * t
 }
 
-func EaseInOutCubic(t float64) float64 {
+func InOutCubic(t float64) float64 {
 	if t < 0.5 {
 		return 4 * t * t * t
 	}
@@ -29,10 +30,11 @@ func EaseInOutCubic(t float64) float64 {
 	return 1 - u*u*u/2
 }
 
+// Anim is a time window plus an optional easing curve.
 type Anim struct {
 	Start    time.Time
 	Duration time.Duration
-	Ease     Ease
+	Ease     Ease // nil means Linear
 }
 
 func (a Anim) Progress(now time.Time) float64 {
@@ -48,7 +50,7 @@ func (a Anim) Progress(now time.Time) float64 {
 	}
 	ease := a.Ease
 	if ease == nil {
-		ease = EaseLinear
+		ease = Linear
 	}
 	return ease(t)
 }

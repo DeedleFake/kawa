@@ -2,7 +2,6 @@ package kawa
 
 import (
 	"image/color"
-	"time"
 
 	"deedles.dev/ximage/geom"
 )
@@ -13,8 +12,6 @@ const (
 
 	WindowBorder    = 5
 	StatusBarHeight = 5 * WindowBorder
-
-	DefaultAnimDuration = 200 * time.Millisecond
 )
 
 var (

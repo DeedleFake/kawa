@@ -1,4 +1,4 @@
-package kawa
+package anim
 
 import (
 	"math"
@@ -8,7 +8,7 @@ import (
 	"deedles.dev/ximage/geom"
 )
 
-func TestAnimProgressClamp(t *testing.T) {
+func TestProgressClamp(t *testing.T) {
 	start := time.Unix(0, 0)
 	a := Anim{Start: start, Duration: 100 * time.Millisecond}
 
@@ -30,7 +30,7 @@ func TestAnimProgressClamp(t *testing.T) {
 	}
 }
 
-func TestAnimDone(t *testing.T) {
+func TestDone(t *testing.T) {
 	start := time.Unix(0, 0)
 	a := Anim{Start: start, Duration: 100 * time.Millisecond}
 	if a.Done(start.Add(99 * time.Millisecond)) {
@@ -47,7 +47,7 @@ func TestAnimDone(t *testing.T) {
 	}
 }
 
-func TestAnimValueAndRect(t *testing.T) {
+func TestValueAndRect(t *testing.T) {
 	start := time.Unix(0, 0)
 	a := Anim{Start: start, Duration: 100 * time.Millisecond}
 
@@ -73,10 +73,10 @@ func TestAnimValueAndRect(t *testing.T) {
 
 func TestEaseEndpoints(t *testing.T) {
 	for name, ease := range map[string]Ease{
-		"linear":   EaseLinear,
-		"outCubic": EaseOutCubic,
-		"inCubic":  EaseInCubic,
-		"inOut":    EaseInOutCubic,
+		"linear":   Linear,
+		"outCubic": OutCubic,
+		"inCubic":  InCubic,
+		"inOut":    InOutCubic,
 	} {
 		if g := ease(0); g != 0 {
 			t.Fatalf("%s(0)=%v, want 0", name, g)
@@ -87,7 +87,7 @@ func TestEaseEndpoints(t *testing.T) {
 	}
 }
 
-func TestEaseNilIsLinear(t *testing.T) {
+func TestNilEaseIsLinear(t *testing.T) {
 	start := time.Unix(0, 0)
 	a := Anim{Start: start, Duration: 100 * time.Millisecond}
 	got := a.Progress(start.Add(25 * time.Millisecond))
