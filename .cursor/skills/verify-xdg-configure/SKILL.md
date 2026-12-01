@@ -18,8 +18,6 @@ Read the diff for any of these:
 
 A change that only renames a local does not touch this check. `onNewToplevelDecoration` does not touch it either. Its `setMode` is a one-shot decoration configure, and this handshake leaves that path out. Anything that reorders the caught up test, the pending store, the `SetSize` call, or the initial commit clear does touch this check.
 
-Presentation bounds tweens are out of model scope. Logical `Resize` call sites and serial handshake steps must still match the named actions.
-
 ## The check
 
 The question is whether a resize, an ack, and the initial commit can order the size serial badly. That is a model checking question. The model is TLA+. TLC is the checker. Java 21 is enough. The pinned jar is TLC 1.7.4.
