@@ -2,6 +2,7 @@
 package anim
 
 import (
+	"math"
 	"time"
 
 	"deedles.dev/ximage/geom"
@@ -10,6 +11,9 @@ import (
 // Ease maps linear progress in [0, 1] to eased progress. It must map 0
 // to 0 and 1 to 1.
 type Ease func(t float64) float64
+
+// Linear is constant speed.
+func Linear(t float64) float64 { return t }
 
 // OutCubic starts fast and slows down into the end.
 func OutCubic(t float64) float64 {
@@ -48,4 +52,28 @@ func Rect(from, to geom.Rect[float64], p float64) geom.Rect[float64] {
 		Min: from.Min.Add(to.Min.Sub(from.Min).Mul(p)),
 		Max: from.Max.Add(to.Max.Sub(from.Max).Mul(p)),
 	}
+}
+
+// Shrink returns r at half its size around its center. It is where a
+// window that is hidden is drawn at the end of hiding and at the start
+// of unhiding.
+func Shrink(r geom.Rect[float64]) geom.Rect[float64] {
+	return r.Inset2(r.Size().Div(4))
+}
+
+// Open returns the rectangle at linear progress p of an animation that
+// grows a dot into a horizontal line, then the line into r. The dot is
+// thickness square and the line is thickness tall. Run with 1-p, it is
+// r closing to a line and then to a dot.
+func Open(r geom.Rect[float64], thickness, p float64) geom.Rect[float64] {
+	c := r.Center()
+	top := math.Round(c.Y - thickness/2)
+	left := math.Round(c.X - thickness/2)
+	dot := geom.Rt(left, top, left+thickness, top+thickness)
+	line := geom.Rt(r.Min.X, top, r.Max.X, top+thickness)
+
+	if p < 0.5 {
+		return Rect(dot, line, OutCubic(2*p))
+	}
+	return Rect(line, r, OutCubic(2*p-1))
 }

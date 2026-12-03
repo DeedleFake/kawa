@@ -3,6 +3,7 @@ package kawa
 import (
 	"image"
 	"image/color"
+	"slices"
 	"time"
 
 	"deedles.dev/wlr"
@@ -15,6 +16,9 @@ type Framer interface {
 
 func (server *Server) onFrame(out *Output) {
 	now := time.Now()
+	server.closing = slices.DeleteFunc(server.closing, func(c closingView) bool {
+		return c.timing.Done(now)
+	})
 
 	state := wlr.NewOutputState()
 	defer state.Finish()
@@ -34,6 +38,7 @@ func (server *Server) onFrame(out *Output) {
 	server.renderLayer(out, pass, wlr.LayerShellV1LayerBackground)
 	server.renderLayer(out, pass, wlr.LayerShellV1LayerBottom)
 	server.renderViews(out, pass, now)
+	server.renderClosing(out, pass, now)
 	server.renderNewViews(out, pass)
 	server.renderLayer(out, pass, wlr.LayerShellV1LayerTop)
 	server.renderLayer(out, pass, wlr.LayerShellV1LayerOverlay)
@@ -47,7 +52,7 @@ func (server *Server) onFrame(out *Output) {
 	pass.Submit()
 	out.Output.CommitState(state)
 
-	if server.tweeningViews(now) {
+	if server.animating(now) {
 		out.Output.ScheduleFrame()
 	}
 }
@@ -93,18 +98,29 @@ func (server *Server) renderViews(out *Output, pass wlr.RenderPass, now time.Tim
 
 		server.renderView(out, pass, view, now)
 	}
+
+	for _, view := range server.hidden {
+		if !view.Mapped() || !view.hiding(now) {
+			continue
+		}
+
+		server.renderView(out, pass, view, now)
+	}
 }
 
 func (server *Server) renderView(out *Output, pass wlr.RenderPass, view *View, now time.Time) {
+	p := view.pose(now)
 	// A window that draws its own decorations still gets a border while
 	// it wants attention, or there would be nothing to show it.
-	if !view.CSD || view.attention {
-		server.renderViewBorder(out, pass, view, now)
+	if p.border {
+		server.renderRectBorder(out, pass, p.frame, server.borderColor(view))
 	}
-	server.renderViewSurfaces(out, pass, view, now)
+	if p.surfaces {
+		server.renderViewSurfaces(out, pass, view, p.content)
+	}
 }
 
-func (server *Server) renderViewBorder(out *Output, pass wlr.RenderPass, view *View, now time.Time) {
+func (server *Server) borderColor(view *View) color.Color {
 	color := ColorInactiveBorder
 	if view.Activated() {
 		color = ColorActiveBorder
@@ -115,19 +131,25 @@ func (server *Server) renderViewBorder(out *Output, pass wlr.RenderPass, view *V
 	if server.targetView() == view {
 		color = ColorSelectionBox
 	}
-
-	r := view.presentBounds(now).Inset(-WindowBorder)
-	server.renderRectBorder(out, pass, r, color)
+	return color
 }
 
-func (server *Server) renderViewSurfaces(out *Output, pass wlr.RenderPass, view *View, now time.Time) {
-	b, pb := view.Bounds(), view.presentBounds(now)
+func (server *Server) renderViewSurfaces(out *Output, pass wlr.RenderPass, view *View, pb geom.Rect[float64]) {
+	b := view.Bounds()
 	for s := range view.Surfaces() {
 		r := surfaceBounds(s, view.surfaceCoords())
 		if pb != b && !b.Empty() {
 			r = r.PropShift(pb, b)
 		}
 		server.renderSurface(out, pass, s.Surface, r)
+	}
+}
+
+func (server *Server) renderClosing(out *Output, pass wlr.RenderPass, now time.Time) {
+	for _, c := range server.closing {
+		if !c.timing.Done(now) {
+			server.renderRectBorder(out, pass, c.rect(now), c.color)
+		}
 	}
 }
 

@@ -1,6 +1,7 @@
 package anim_test
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -77,5 +78,45 @@ func TestRect(t *testing.T) {
 		if got := anim.Rect(from, to, test.p); got != test.want {
 			t.Errorf("Rect at %v = %v, want %v", test.p, got, test.want)
 		}
+	}
+}
+
+func TestShrink(t *testing.T) {
+	r := geom.Rt[float64](10, 20, 110, 220)
+	want := geom.Rt[float64](35, 70, 85, 170)
+	if got := anim.Shrink(r); got != want {
+		t.Errorf("Shrink(%v) = %v, want %v", r, got, want)
+	}
+}
+
+func TestOpen(t *testing.T) {
+	r := geom.Rt[float64](100, 200, 300, 400)
+	const thickness = 5
+
+	// The thickness is snapped to whole pixels, so a center can be half
+	// a pixel off.
+	near := func(a, b float64) bool { return math.Abs(a-b) <= 0.5 }
+
+	dot := anim.Open(r, thickness, 0)
+	if dot.Dx() != thickness || dot.Dy() != thickness || !near(dot.Center().X, r.Center().X) || !near(dot.Center().Y, r.Center().Y) {
+		t.Errorf("Open at 0 = %v, want a %v dot at %v", dot, thickness, r.Center())
+	}
+
+	line := anim.Open(r, thickness, 0.5)
+	if line.Dx() != r.Dx() || line.Dy() != thickness || !near(line.Center().Y, r.Center().Y) {
+		t.Errorf("Open at 0.5 = %v, want a line as wide as %v and %v tall", line, r, thickness)
+	}
+
+	if got := anim.Open(r, thickness, 1); got != r {
+		t.Errorf("Open at 1 = %v, want %v", got, r)
+	}
+
+	// Between the dot and the line only the width changes, and between
+	// the line and the window only the height does.
+	if got := anim.Open(r, thickness, 0.25); got.Dy() != thickness || got.Dx() <= thickness || got.Dx() >= r.Dx() {
+		t.Errorf("Open at 0.25 = %v, want a line of height %v that is between a dot and full width", got, thickness)
+	}
+	if got := anim.Open(r, thickness, 0.75); got.Dx() != r.Dx() || got.Dy() <= thickness || got.Dy() >= r.Dy() {
+		t.Errorf("Open at 0.75 = %v, want full width and a height between a line and %v", got, r.Dy())
 	}
 }
