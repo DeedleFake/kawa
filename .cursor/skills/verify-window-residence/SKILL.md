@@ -82,6 +82,6 @@ When the code moved and this skill was not used, use `/maintain-formal-verificat
 | `onDestroyView` | `OnDestroyView` |
 | Xwayland associate and dissociate | left out |
 
-Sync commit: `1c283ab6a88be3291e5ecacd5e77800ce3012551`
+Sync commit: `d1979ed06e4e36af1f12eddd5b3ebadd8a3b6f26`
 
-That commit is the model and this skill after the hide and tile fix. The commit that only records this SHA does not change the model. Do not move the sync commit to it.
+That commit is the model and this skill after the hide and tile fix, confirmed against `master` at `76f7ac7116c74caa75faaf36066b37143487d775`. The commit that only records this SHA does not change the model. Do not move the sync commit to it.

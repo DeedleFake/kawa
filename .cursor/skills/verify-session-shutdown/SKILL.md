@@ -70,6 +70,6 @@ When the code moved and this skill was not used, use `/maintain-formal-verificat
 | wait defer in `Run` | `WaitForCallback` |
 | `teardown` to `release` to `loopPipe.close` | `ClosePipe` |
 
-Sync commit: `de58c7d8f8223943d3dff5c67e8cfbffcb45c1ae`
+Sync commit: `56b75563eaa95ae6aa85cd11a3206bfb2da4d46b`
 
-That commit is the model and this skill, confirmed against `master` at `183c57a28dd95391af3ad5f4910cd6a06929b14f`. The commit that only records this SHA does not change the model. Do not move the sync commit to it.
+That commit is the model and this skill, confirmed against `master` at `76f7ac7116c74caa75faaf36066b37143487d775`. The commit that only records this SHA does not change the model. Do not move the sync commit to it.

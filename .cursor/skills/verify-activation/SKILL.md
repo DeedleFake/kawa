@@ -83,6 +83,6 @@ When the code moved and this skill was not used, use `/maintain-formal-verificat
 | `focusLayer` when `exclusiveLayer()` is set | `ExclusiveLayerOn` |
 | `restoreFocus` when that boolean clears | `ExclusiveLayerOff` |
 
-Sync commit: `4e1b058987613674fc8ade5eb012bba9c66b9dde`
+Sync commit: `d1979ed06e4e36af1f12eddd5b3ebadd8a3b6f26`
 
-That commit is the model and this skill, confirmed against `master` at `183c57a28dd95391af3ad5f4910cd6a06929b14f`. The commit that only records this SHA does not change the model. Do not move the sync commit to it.
+That commit is the model and this skill, confirmed against `master` at `76f7ac7116c74caa75faaf36066b37143487d775`. The commit that only records this SHA does not change the model. Do not move the sync commit to it.
