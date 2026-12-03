@@ -3,7 +3,9 @@ package kawa
 import (
 	"fmt"
 	"slices"
+	"time"
 
+	"deedles.dev/kawa/internal/anim"
 	"deedles.dev/wlr"
 	"deedles.dev/ximage/geom"
 	"deedles.dev/xiter"
@@ -45,6 +47,10 @@ type View struct {
 	// attention is set when the client asked to be activated but
 	// wasn't allowed to be. It's cleared once the view gets focus.
 	attention bool
+	// shown is set once the view has mapped.
+	shown bool
+
+	tween boundsTween
 
 	popups []*Popup
 
@@ -112,9 +118,12 @@ func (view *View) isPopupSurface(surface wlr.Surface) (ok bool) {
 	return false
 }
 
-func surfaceBounds(s wlr.Surface) geom.Rect[int] {
-	c := s.Current()
-	return geom.Rt(0, 0, c.Width(), c.Height())
+// surfaceBounds returns the bounds of s in layout coordinates, given
+// the position of the surface that s was iterated from.
+func surfaceBounds(s wlr.IterSurface, origin geom.Point[float64]) geom.Rect[float64] {
+	c := s.Surface.Current()
+	r := geom.Rt(0, 0, c.Width(), c.Height()).Add(geom.Pt(s.X, s.Y)).Add(geom.PConv[int](origin))
+	return geom.RConv[float64](r)
 }
 
 type Popup struct {
@@ -376,6 +385,10 @@ func (server *Server) addXDGToplevel(surface wlr.XDGSurface) {
 }
 
 func (server *Server) onDestroyView(view *View) {
+	if view.shown && !server.isViewHidden(view) {
+		server.startClosing(view)
+	}
+
 	view.Release()
 
 	// A mode that is still holding on to the view, such as an
@@ -408,6 +421,7 @@ func (server *Server) onDestroyView(view *View) {
 func (server *Server) onMapView(view *View) {
 	activate := view.activateOnMap
 	view.activateOnMap = false
+	view.shown = true
 
 	pid := view.PID()
 
@@ -434,6 +448,7 @@ func (server *Server) onMapView(view *View) {
 	}
 
 	server.centerViewOnOutput(out, view)
+	server.startOpenTween(view)
 	if activate {
 		server.focusView(view, view.Surface())
 	}
@@ -576,6 +591,9 @@ func (server *Server) hideView(view *View) {
 	if server.isViewHidden(view) {
 		return
 	}
+	// Untiling moves the view before it is hidden, so this has to come
+	// first.
+	from := view.presentBounds(time.Now())
 	if server.isViewTiled(view) {
 		server.untileView(view, true)
 	}
@@ -584,6 +602,7 @@ func (server *Server) hideView(view *View) {
 		server.views = slices.Delete(server.views, i, i+1)
 	}
 
+	server.startHideTween(view, from)
 	server.hidden = append(server.hidden, view)
 	view.SetMinimized(true)
 
@@ -634,6 +653,7 @@ func (server *Server) unhideView(view *View) {
 	server.removeHidden(slices.Index(server.hidden, view))
 
 	server.views = append(server.views, view)
+	server.startBoundsTween(view, anim.Shrink(view.Bounds()))
 	server.focusView(view, view.Surface())
 	view.SetMinimized(false)
 }

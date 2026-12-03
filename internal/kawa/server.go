@@ -68,7 +68,10 @@ type Server struct {
 	views     []*View
 	tiled     []*View
 	hidden    []*View
-	newViews  map[int]*geom.Rect[float64]
+	// closing holds the windows that have gone away and are still
+	// drawn closing.
+	closing  []closingView
+	newViews map[int]*geom.Rect[float64]
 
 	activationTokens map[wlr.XDGActivationTokenV1]*activationToken
 
