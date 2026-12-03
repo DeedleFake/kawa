@@ -40,6 +40,7 @@ func (server *Server) startOverview() {
 	server.setCursor("left_ptr")
 	server.seat.PointerNotifyClearFocus()
 
+	server.startOverviewScrim(1)
 	m := inputModeOverview{}
 	server.inputMode = &m
 	m.Rearrange(server)
@@ -207,6 +208,7 @@ func (m *inputModeOverview) exit(server *Server, pick *View) {
 			server.startBoundsTween(s.view, from[i])
 		}
 	}
+	server.startOverviewScrim(0)
 	server.startNormal()
 }
 

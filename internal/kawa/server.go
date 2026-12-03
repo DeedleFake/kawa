@@ -100,6 +100,8 @@ type Server struct {
 	// been pressed since it went down.
 	superTap bool
 
+	overviewScrim scrimTween
+
 	onNewOutputListener             wlr.Listener
 	onNewInputListener              wlr.Listener
 	onCursorMotionListener          wlr.Listener

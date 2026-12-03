@@ -48,6 +48,7 @@ func (server *Server) onFrame(out *Output) {
 	server.renderBG(out, pass)
 	server.renderLayer(out, pass, wlr.LayerShellV1LayerBackground)
 	server.renderLayer(out, pass, wlr.LayerShellV1LayerBottom)
+	server.renderOverviewScrim(out, pass, now)
 	server.renderViews(out, pass, now)
 	server.renderClosing(out, pass, now)
 	server.renderNewViews(out, pass)
@@ -63,9 +64,23 @@ func (server *Server) onFrame(out *Output) {
 	pass.Submit()
 	out.Output.CommitState(state)
 
-	if server.animating(now) {
+	if server.animating(now) || server.overviewScrim.running(now) {
 		out.Output.ScheduleFrame()
 	}
+}
+
+const overviewScrimAlpha = 0.45
+
+func (server *Server) renderOverviewScrim(out *Output, pass wlr.RenderPass, now time.Time) {
+	a := server.overviewScrim.progress(now) * overviewScrimAlpha
+	if a <= 0 {
+		return
+	}
+	pass.AddRect(
+		image.Rect(0, 0, out.Output.Width(), out.Output.Height()),
+		color.NRGBA{A: uint8(a * 255)},
+		wlr.BlendModePremultiplied,
+	)
 }
 
 // toOutputLocal converts a layout-space rect to an output-local image.Rectangle.

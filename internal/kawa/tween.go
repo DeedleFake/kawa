@@ -204,3 +204,37 @@ func (server *Server) animating(now time.Time) bool {
 	}
 	return false
 }
+
+// scrimTween fades a value from from to to. 0 is a normal desktop and 1
+// is a fully shown overview. The zero value is off and finished.
+type scrimTween struct {
+	timing anim.Timing
+	from   float64
+	to     float64
+}
+
+func (s scrimTween) progress(now time.Time) float64 {
+	return s.from + (s.to-s.from)*s.timing.Progress(now)
+}
+
+func (s scrimTween) running(now time.Time) bool {
+	return !s.timing.Done(now)
+}
+
+// startOverviewScrim fades the overview scrim toward to, which is 0
+// when the desktop should look normal and 1 when the overview is fully
+// on.
+func (server *Server) startOverviewScrim(to float64) {
+	now := time.Now()
+	from := server.overviewScrim.progress(now)
+	server.overviewScrim = scrimTween{
+		timing: anim.Timing{
+			Start:    now,
+			Duration: tweenDuration,
+			Ease:     anim.OutCubic,
+		},
+		from: from,
+		to:   to,
+	}
+	server.scheduleFrames()
+}
