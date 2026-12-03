@@ -21,8 +21,8 @@ var (
 		"Tile",
 		"Move",
 		"Close",
-		"Hide",
 		"Overview",
+		"Hide",
 	}
 
 	systemMenuText = []string{
@@ -229,8 +229,8 @@ func (server *Server) initMainMenu() {
 		server.onMainMenuTile,
 		server.onMainMenuMove,
 		server.onMainMenuClose,
-		server.onMainMenuHide,
 		server.onMainMenuOverview,
+		server.onMainMenuHide,
 	}
 
 	items := func(yield func(*MenuItem) bool) {
