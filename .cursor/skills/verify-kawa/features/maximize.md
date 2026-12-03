@@ -31,3 +31,4 @@ Preconditions: `compositor-boot` proven; one window from `New` (window-menu.md),
 - There is no menu label `Maximize`; use `Tile`.
 - The status bar stays visible when tiled.
 - Border resize does nothing on a tiled window.
+- `activation-client` windows are 320x200 and ignore the tile size, so they sit at the top-left of their tile, 15 px in from the edges. Use `weston-terminal` or `gtk3-demo` to see a window fill its tile.

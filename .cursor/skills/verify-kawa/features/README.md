@@ -20,6 +20,7 @@ This directory is the maintained source for verifying user-facing kawa composito
 - Start from baseline unless a feature lists extra preconditions.
 - Harness is process + Wayland client (`wayland-registry`) + `xdotool` on the parent X display for pointer/menu features (see SKILL.md Drive). Never fake input via internal hooks.
 - Capture via `capture.sh` and `screenshot.sh`. Keep PID, logs, registry dump, and screenshots in evidence.
+- Wait about 250 ms (`sleep 0.3`) before a screenshot of anything that opens, closes, hides, or unhides a window; those animate (SKILL.md Evidence).
 - Restore nothing outside `$VERIFY_KAWA_HOME` and evidence.
 - One long-lived instance can serve most features. Relaunch for features that need different flags (`-bg`, `-terms`).
 

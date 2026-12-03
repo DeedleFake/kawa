@@ -49,7 +49,7 @@ source "$VERIFY_KAWA_HOME/env.sh"
 
 Never run as a DRM session. Never `pkill kawa`. Do not permanently unset the user’s session compositor.
 
-Flags (see `cmd/kawa/main.go`): `-terms`, `-bg`, `-bgscale`, `-out`.
+Flags (see `cmd/kawa/kawa.go`): `-terms`, `-bg`, `-bgscale`, `-out`.
 
 Ready: stderr contains `Running Wayland compositor on WAYLAND_DISPLAY=` and `kill -0` on the recorded PID succeeds.
 
@@ -92,7 +92,7 @@ wid=$(xwininfo -root -tree | sed -n 's/^ *\(0x[0-9a-f]*\) "wlroots - X11-1".*/\1
 shot=.cursor/skills/verify-kawa/scripts/screenshot.sh
 ```
 
-Menus open on button press with the last-chosen item (initially the first) under the pointer, shifted to stay on screen; releasing the same button selects the item under the pointer. Items are ~19 px apart. Release off the menu to cancel. Because of the shift, a menu opened near a screen edge does not have the expected item under the pointer. From the status bar the menu is pushed below the bar with item 0 at the pointer whatever was chosen last, so open menus there when the item matters:
+Menus open on button press with the last-chosen item (initially the first) under the pointer, shifted to stay on screen; releasing the same button selects the item under the pointer. Items are ~19 px apart. Release off the menu to cancel. Because of the shift, a menu opened near a screen edge does not have the expected item under the pointer. Menus are also kept 10 px inside every screen edge. From the status bar that puts the menu's top at y=10, over the bar, with item 0 under the pointer whatever was chosen last, so open menus there when the item matters:
 
 ```sh
 # barmenu I: pick main-menu item I (0 New, 1 Resize, 2 Tile, 3 Move, 4 Close, 5 Overview, 6 Hide, 7+ hidden windows)
@@ -140,6 +140,7 @@ Proof standards:
 - Record PID and socket name.
 - Never treat DRM FD warnings alone as failure; socket failure / missing ready line is failure.
 - Screenshot every visual feature with `screenshot.sh`. `xwd` grabs what is on screen, so windows overlapping kawa's appear in the image.
+- Wait about 250 ms (`sleep 0.3`) after anything that opens, closes, hides, or unhides a window before a screenshot. Those animate (open and close 240 ms, hide and unhide 150 ms), and an earlier grab shows a half-drawn window. To prove an animation itself, grab frames of the parent display with a cap, such as `mkdir -p "$VERIFY_KAWA_EVIDENCE/NAME"; timeout 4 ffmpeg -f x11grab -framerate 60 -video_size 1024x768 -i "$DISPLAY+0,0" -frames:v 60 "$VERIFY_KAWA_EVIDENCE/NAME/%03d.png"`, started just before the action. An uncapped capture fills the disk.
 - Mocks: none.
 
 ## Cleanup
