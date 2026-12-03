@@ -3,6 +3,7 @@ package kawa
 import (
 	"image"
 	"image/color"
+	"iter"
 	"slices"
 	"time"
 
@@ -12,6 +13,16 @@ import (
 
 type Framer interface {
 	Frame(*Server, *Output, wlr.RenderPass)
+}
+
+// ViewArranger is implemented by modes that draw windows somewhere
+// other than where they are.
+type ViewArranger interface {
+	// ArrangedViews yields the windows to draw, bottom first, each with
+	// the rectangle that it rests in.
+	ArrangedViews() iter.Seq2[*View, geom.Rect[float64]]
+	// Rearrange is called after a window maps or is destroyed.
+	Rearrange(*Server)
 }
 
 func (server *Server) onFrame(out *Output) {
@@ -37,6 +48,7 @@ func (server *Server) onFrame(out *Output) {
 	server.renderBG(out, pass)
 	server.renderLayer(out, pass, wlr.LayerShellV1LayerBackground)
 	server.renderLayer(out, pass, wlr.LayerShellV1LayerBottom)
+	server.renderOverviewScrim(out, pass, now)
 	server.renderViews(out, pass, now)
 	server.renderClosing(out, pass, now)
 	server.renderNewViews(out, pass)
@@ -52,9 +64,23 @@ func (server *Server) onFrame(out *Output) {
 	pass.Submit()
 	out.Output.CommitState(state)
 
-	if server.animating(now) {
+	if server.animating(now) || server.overviewScrim.running(now) {
 		out.Output.ScheduleFrame()
 	}
+}
+
+const overviewScrimAlpha = 0.45
+
+func (server *Server) renderOverviewScrim(out *Output, pass wlr.RenderPass, now time.Time) {
+	a := server.overviewScrim.progress(now) * overviewScrimAlpha
+	if a <= 0 {
+		return
+	}
+	pass.AddRect(
+		image.Rect(0, 0, out.Output.Width(), out.Output.Height()),
+		color.NRGBA{A: uint8(a * 255)},
+		wlr.BlendModePremultiplied,
+	)
 }
 
 // toOutputLocal converts a layout-space rect to an output-local image.Rectangle.
@@ -82,21 +108,35 @@ func (server *Server) renderBG(out *Output, pass wlr.RenderPass) {
 	)
 }
 
-func (server *Server) renderViews(out *Output, pass wlr.RenderPass, now time.Time) {
-	for _, view := range server.tiled {
-		if !view.Mapped() {
-			continue
-		}
-
-		server.renderView(out, pass, view, now)
+// arrangedViews yields the windows to draw, bottom first, each with the
+// rectangle that it rests in. Unless the mode arranges them, those are
+// the tiled and floating windows where they are.
+func (server *Server) arrangedViews() iter.Seq2[*View, geom.Rect[float64]] {
+	if m, ok := server.inputMode.(ViewArranger); ok {
+		return m.ArrangedViews()
 	}
 
-	for _, view := range server.views {
+	return func(yield func(*View, geom.Rect[float64]) bool) {
+		for _, view := range server.tiled {
+			if !yield(view, view.Bounds()) {
+				return
+			}
+		}
+		for _, view := range server.views {
+			if !yield(view, view.Bounds()) {
+				return
+			}
+		}
+	}
+}
+
+func (server *Server) renderViews(out *Output, pass wlr.RenderPass, now time.Time) {
+	for view, rest := range server.arrangedViews() {
 		if !view.Mapped() {
 			continue
 		}
 
-		server.renderView(out, pass, view, now)
+		server.renderView(out, pass, view, view.pose(now, rest))
 	}
 
 	for _, view := range server.hidden {
@@ -104,12 +144,11 @@ func (server *Server) renderViews(out *Output, pass wlr.RenderPass, now time.Tim
 			continue
 		}
 
-		server.renderView(out, pass, view, now)
+		server.renderView(out, pass, view, view.pose(now, view.Bounds()))
 	}
 }
 
-func (server *Server) renderView(out *Output, pass wlr.RenderPass, view *View, now time.Time) {
-	p := view.pose(now)
+func (server *Server) renderView(out *Output, pass wlr.RenderPass, view *View, p pose) {
 	// A window that draws its own decorations still gets a border while
 	// it wants attention, or there would be nothing to show it.
 	if p.border {

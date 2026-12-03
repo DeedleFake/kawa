@@ -385,7 +385,10 @@ func (server *Server) addXDGToplevel(surface wlr.XDGSurface) {
 }
 
 func (server *Server) onDestroyView(view *View) {
-	if view.shown && !server.isViewHidden(view) {
+	// The overview draws a window away from where it is, so it has
+	// nowhere to start closing from.
+	_, arranged := server.inputMode.(ViewArranger)
+	if view.shown && !server.isViewHidden(view) && !arranged {
 		server.startClosing(view)
 	}
 
@@ -410,6 +413,9 @@ func (server *Server) onDestroyView(view *View) {
 		server.tiled = slices.Delete(server.tiled, i, i+1)
 		server.layoutTiles(nil)
 	}
+	if m, ok := server.inputMode.(ViewArranger); ok {
+		m.Rearrange(server)
+	}
 
 	server.updateTitles()
 	allviews := xiter.Concat(slices.Values(server.tiled), slices.Values(server.views))
@@ -419,6 +425,10 @@ func (server *Server) onDestroyView(view *View) {
 }
 
 func (server *Server) onMapView(view *View) {
+	if m, ok := server.inputMode.(ViewArranger); ok {
+		defer m.Rearrange(server)
+	}
+
 	activate := view.activateOnMap
 	view.activateOnMap = false
 	view.shown = true
@@ -593,7 +603,7 @@ func (server *Server) hideView(view *View) {
 	}
 	// Untiling moves the view before it is hidden, so this has to come
 	// first.
-	from := view.presentBounds(time.Now())
+	from := view.presentBounds(time.Now(), view.Bounds())
 	if server.isViewTiled(view) {
 		server.untileView(view, true)
 	}
@@ -602,7 +612,10 @@ func (server *Server) hideView(view *View) {
 		server.views = slices.Delete(server.views, i, i+1)
 	}
 
-	server.startHideTween(view, from)
+	// The overview already shows hidden windows, so they stay in it.
+	if _, ok := server.inputMode.(ViewArranger); !ok {
+		server.startHideTween(view, from)
+	}
 	server.hidden = append(server.hidden, view)
 	view.SetMinimized(true)
 

@@ -102,6 +102,10 @@ func (m *inputModeNormal) CursorButtonReleased(server *Server, dev wlr.Pointer, 
 	server.seat.PointerNotifyButton(t, b, wlr.ButtonReleased)
 }
 
+func (m *inputModeNormal) SuperTapped(server *Server) {
+	server.startOverview()
+}
+
 func (m *inputModeNormal) RequestCursor(server *Server, s wlr.Surface, x, y int) {
 	server.cursor.SetSurface(s, int32(x), int32(y))
 }
