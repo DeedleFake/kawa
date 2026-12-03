@@ -29,9 +29,16 @@
 \*   XdgRequestMove         XDG OnRequestMove in view.go
 \*   XdgRequestResize       XDG OnRequestResize in view.go
 \*   DestroyView            onDestroyView, startNormal when targetView matches
+\*   NormalSuperTap         onKeyboardKeyReleased, inputModeNormal.SuperTapped
+\*   OverviewPress          onCursorButton while inputModeOverview has no press
+\*   OverviewRelease        inputModeOverview.CursorButtonReleased, then exit
+\*   OverviewEscape         inputModeOverview.KeyPressed on Escape, then exit
+\*   OverviewSuperTap       onKeyboardKeyReleased, inputModeOverview.SuperTapped
 \*
 \* The model starts after init has called startNormal. One view, which
 \* is absent, floating, tiled, or hidden. Two buttons, left and right.
+\* Key presses are not state. The overview takes every key, and the
+\* only ones that matter here are Escape and a lone Super tap.
 \* The cursor is a hit target, not a coordinate. inView and prevEdges
 \* are not state: CursorMoved writes them only to pick a cursor image.
 
@@ -41,7 +48,7 @@ Buttons == {"left", "right"}
 MaxDelivered == 2
 
 VARIABLES
-  mode,       \* normal, move, border, menu, select, resize, new
+  mode,       \* normal, move, border, menu, select, resize, new, overview
   view,       \* absent, floating, tiled, hidden
   pressed,    \* server.pressed, a record of booleans
   delivered,  \* press calls minus release calls, per button
@@ -78,6 +85,7 @@ ToBorder(p, d) == Rest("border", view, p, d, "none", "none", FALSE, FALSE, FALSE
 ToSelect(p, d, then) == Rest("select", view, p, d, "none", then, FALSE, FALSE, FALSE, TRUE)
 ToResize(p, d, rz) == Rest("resize", view, p, d, "none", "none", rz, FALSE, FALSE, TRUE)
 ToNew(p, d, dr, sd) == Rest("new", view, p, d, "none", "none", FALSE, dr, sd, TRUE)
+ToOverview(p, d) == Rest("overview", view, p, d, "none", "none", FALSE, FALSE, FALSE, TRUE)
 Stay(p) == Rest(mode, view, p, delivered, menuBtn, selectThen, resizing, dragging, started, TRUE)
 LogOut(p) == Rest("normal", view, p, delivered, "none", "none", FALSE, FALSE, FALSE, FALSE)
 
@@ -168,7 +176,7 @@ MenuPress(b) ==
   /\ Stay(Down(b))
 
 \* A main-menu choice. Select runs in the same release as startNormal.
-\* Miss, New, Resize, Tile, Move, Close, or Hide.
+\* Miss, New, Resize, Tile, Move, Close, Overview, or Hide.
 MainChoice(p) ==
   \/ ToNormal(p, delivered, view)
   \/ ToNew(p, delivered, FALSE, FALSE)
@@ -176,6 +184,7 @@ MainChoice(p) ==
   \/ ToSelect(p, delivered, "tile")
   \/ ToSelect(p, delivered, "move")
   \/ ToSelect(p, delivered, "close")
+  \/ ToOverview(p, delivered)
   \/ ToSelect(p, delivered, "hide")
 
 \* A system-menu choice. Miss, or Log out, which terminates the loop.
@@ -290,13 +299,50 @@ XdgRequestResize ==
 
 \* onDestroyView. Move, border resize, and the resize box implement
 \* TargetView, so destroying that view calls startNormal. Any other
-\* mode keeps its mode and drops the view.
+\* mode keeps its mode and drops the view. The overview lays its slots
+\* out again without the view and stays open.
 DestroyView ==
   /\ alive /\ view # "absent"
   /\ IF mode \in {"move", "border", "resize"}
      THEN ToNormal(pressed, delivered, "absent")
      ELSE Rest(mode, "absent", pressed, delivered, menuBtn, selectThen,
                resizing, dragging, started, TRUE)
+
+\* onKeyboardKeyReleased. A Super key comes up with nothing else
+\* pressed since it went down. superTap is false if a button was down
+\* when Super went down, and any button press or scroll clears it, so
+\* no button is held. inputModeNormal.SuperTapped calls startOverview,
+\* which clears the pointer focus and delivers nothing.
+NormalSuperTap ==
+  /\ alive /\ mode = "normal" /\ ~AnyPressed
+  /\ ToOverview(pressed, delivered)
+
+\* onCursorButton. inputModeOverview has no CursorButtonPressed.
+OverviewPress(b) ==
+  /\ alive /\ mode = "overview" /\ pressed[b] = FALSE
+  /\ Stay(Down(b))
+
+\* inputModeOverview.CursorButtonReleased. exit calls startNormal. A
+\* miss, or a visible window, leaves the view where it is: focusView
+\* only raises it. A hidden window is unhidden before it is focused,
+\* and unhideView puts it in the floating list. No release is delivered.
+OverviewRelease(b) ==
+  /\ alive /\ mode = "overview" /\ pressed[b] = TRUE
+  /\ \/ ToNormal(Up(b), delivered, view)
+     \/ /\ view = "hidden"
+        /\ ToNormal(Up(b), delivered, "floating")
+
+\* inputModeOverview.KeyPressed with Escape. exit with no window picked,
+\* so only the mode changes. Buttons may be held.
+OverviewEscape ==
+  /\ alive /\ mode = "overview"
+  /\ ToNormal(pressed, delivered, view)
+
+\* onKeyboardKeyReleased, inputModeOverview.SuperTapped. exit with no
+\* window picked. A Super tap needs every button up.
+OverviewSuperTap ==
+  /\ alive /\ mode = "overview" /\ ~AnyPressed
+  /\ ToNormal(pressed, delivered, view)
 
 \* The event loop has returned. Keeps a logged-out session from
 \* looking like a deadlock.
@@ -328,6 +374,11 @@ Next ==
   \/ XdgRequestMove
   \/ XdgRequestResize
   \/ DestroyView
+  \/ NormalSuperTap
+  \/ \E b \in Buttons : OverviewPress(b)
+  \/ \E b \in Buttons : OverviewRelease(b)
+  \/ OverviewEscape
+  \/ OverviewSuperTap
   \/ Done
 
 Spec == Init /\ [][Next]_vars

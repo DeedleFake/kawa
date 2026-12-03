@@ -76,9 +76,9 @@ When the code moved and this skill was not used, use `/maintain-formal-verificat
 | `onMapView` without focus | `OnMapView` |
 | `onMapView` then `focusView` | `OnMapViewAndFocus` |
 | `hideView`, including `untileView` when tiled | `HideView` |
-| `unhideView` and `removeHidden` | `UnhideView` |
+| `unhideView` and `removeHidden`, including the call from `inputModeOverview.exit` | `UnhideView` |
 | `toggleViewTiling`, `tileView`, `untileView` | `ToggleViewTiling` |
-| `focusView` and `bringViewToFront` for a visible window | `FocusView` |
+| `focusView` and `bringViewToFront` for a visible window, including the call from `inputModeOverview.exit` | `FocusView` |
 | `onDestroyView` | `OnDestroyView` |
 | Xwayland associate and dissociate | left out |
 

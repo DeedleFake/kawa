@@ -78,6 +78,7 @@ When the code moved and this skill was not used, use `/maintain-formal-verificat
 | `onExited` deletes `newViews` | `ProgramExits` |
 | `onCursorButton` press and release | `PointerDown`, `PointerUp` |
 | `CursorButtonPressed` calls `focusView` on this window | `PointerFocusesView` |
+| `inputModeOverview.exit` calls `focusView` on the window that was clicked, after `unhideView` when it was hidden | `PointerFocusesView` |
 | the seat focus leaves this window, which `surfaceHasFocus` reads | `PointerFocusesAway` |
 | `focusLayer` when `exclusiveLayer()` is set | `ExclusiveLayerOn` |
 | `restoreFocus` when that boolean clears | `ExclusiveLayerOff` |
