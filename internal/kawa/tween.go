@@ -124,17 +124,19 @@ func (view *View) pose(now time.Time) pose {
 }
 
 // openPose is the pose of a view that is progress of the way through
-// opening. The dot and the line are one border edge thick and drawn in
-// the border color even for a window that has no border. The window's
-// contents show up once the line starts growing.
+// opening. The line is two border edges tall, like the window's top and
+// bottom borders with no window between them. The dot starts at that
+// same height, so only its width changes as it grows into the line.
+// Both are drawn in the border color even for a window that has no
+// border. The window's contents show up once the line starts growing.
 func (view *View) openPose(b geom.Rect[float64], progress float64) pose {
 	rest := b
 	if view.hasBorder() {
 		rest = b.Inset(-WindowBorder)
 	}
 
-	frame := anim.Open(rest, WindowBorder, progress)
-	p := pose{frame: frame, content: frame, surfaces: frame.Dy() > WindowBorder}
+	frame := anim.Open(rest, 2*WindowBorder, progress)
+	p := pose{frame: frame, content: frame, surfaces: frame.Dy() > 2*WindowBorder}
 	if view.hasBorder() {
 		p.content = frame.Inset(WindowBorder)
 		p.border = true
@@ -180,7 +182,7 @@ func (server *Server) startClosing(view *View) {
 }
 
 func (c closingView) rect(now time.Time) geom.Rect[float64] {
-	return anim.Open(c.frame, WindowBorder, 1-c.timing.Progress(now))
+	return anim.Open(c.frame, 2*WindowBorder, 1-c.timing.Progress(now))
 }
 
 func (server *Server) animating(now time.Time) bool {
