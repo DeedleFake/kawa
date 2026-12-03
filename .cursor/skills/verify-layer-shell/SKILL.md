@@ -88,6 +88,6 @@ When the code moved and this skill was not used, use `/maintain-formal-verificat
 | `removeLayerSurface` | list update inside `Commit` and `Destroy` |
 | `exclusiveLayer`, `focusLayer`, `updateLayerFocus`, `restoreFocus` | focus update inside `Map`, `Unmap`, and `Commit` when the keyboard bit is set |
 
-Sync commit: `f4f4fe43f2a843a7cc4a741c20863961b87980fa`
+Sync commit: `8425cef8573d3a764b57305d9af0c870eee3800f`
 
-That commit is the model and this skill after the layer-focus fix. The commit that only records this SHA does not change the model. Do not move the sync commit to it.
+That commit is the model and this skill after the layer-focus fix, confirmed against `master` at `76f7ac7116c74caa75faaf36066b37143487d775`. The commit that only records this SHA does not change the model. Do not move the sync commit to it.

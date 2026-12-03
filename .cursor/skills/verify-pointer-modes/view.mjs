@@ -8,6 +8,7 @@ const modeName = {
   select: "Choosing a window",
   resize: "Drawing a resize box",
   new: "Drawing a new window",
+  overview: "Overview open",
 };
 
 function held(pressed) {
@@ -41,6 +42,7 @@ function button(from, to) {
 function menuChoice(to) {
   if (!to.alive) return "the session logs out";
   if (to.mode === "new") return "the new-window box starts";
+  if (to.mode === "overview") return "the overview opens";
   if (to.mode === "select") {
     const item = {
       resize: "Resize",
@@ -116,6 +118,14 @@ export const step = (action, from, to) => {
       from.mode === "move" || from.mode === "border" || from.mode === "resize"
         ? "the targeted window is destroyed and the mode returns to normal"
         : "the window is destroyed",
+    NormalSuperTap: "a Super key is tapped and the overview opens",
+    OverviewPress: `the ${b} button goes down during the overview`,
+    OverviewRelease:
+      to.view !== from.view
+        ? `the ${b} button comes up on a hidden window, which is shown and focused, and the overview closes`
+        : `the ${b} button comes up and the overview closes`,
+    OverviewEscape: "Escape is pressed and the overview closes",
+    OverviewSuperTap: "a Super key is tapped and the overview closes",
     Done: null,
   };
   return labels[action] ?? null;
