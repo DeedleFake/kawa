@@ -20,6 +20,7 @@ This directory is the maintained source for verifying user-facing kawa composito
 - Start from baseline unless a feature lists extra preconditions.
 - Harness is process + Wayland client (`wayland-registry`) + `xdotool` on the parent X display for pointer/menu features (see SKILL.md Drive). Never fake input via internal hooks.
 - Capture via `capture.sh` and `screenshot.sh`. Keep PID, logs, registry dump, and screenshots in evidence.
+- Wait about 250 ms (`sleep 0.3`) before a screenshot of anything that opens, closes, hides, or unhides a window; those animate (SKILL.md Evidence).
 - Restore nothing outside `$VERIFY_KAWA_HOME` and evidence.
 - One long-lived instance can serve most features. Relaunch for features that need different flags (`-bg`, `-terms`).
 
@@ -42,6 +43,7 @@ Each feature file: H1, one paragraph, then exactly four H2s: `Sub-features`, `Ho
 - [Maximize / tiling](./maximize.md) — `Tile`, rows, swaps, maximize requests.
 - [Activation and attention](./activation.md) — `xdg_activation_v1`, New tokens, attention border and menu entry.
 - [Layer shell](./layer-shell.md) — wallpapers, panels and exclusive zones, layer popups, launchers, notifications.
+- [Overview](./overview.md) — every window scaled into a grid, opened from the menu or a Super tap; hover, click to focus.
 - [Popups](./popups.md) — XDG popups kept on screen.
 - [Xwayland](./xwayland.md) — X11 windows, `Close`, clipboard and primary selection both ways.
 - [Presentation time and GTK4](./presentation.md) — `wp_presentation` feedback, GTK4 apps.

@@ -1,6 +1,6 @@
 ---
 name: verify-kawa
-description: Drive the kawa Wayland compositor (rio-inspired nested session / X11 backend) — boot, client connect, menus, window management, tiling, activation, layer shell, popups, Xwayland and clipboard, presentation, background. Use when proving compositor behavior after changes to deedles.dev/kawa; never DRM/session.
+description: Drive the kawa Wayland compositor (rio-inspired nested session / X11 backend) — boot, client connect, menus, window management, tiling, overview, activation, layer shell, popups, Xwayland and clipboard, presentation, background. Use when proving compositor behavior after changes to deedles.dev/kawa; never DRM/session.
 ---
 
 # Verify Kawa
@@ -41,7 +41,7 @@ source "$VERIFY_KAWA_HOME/env.sh"
 1. Finds `wlroots-0.20` via the caller's `PKG_CONFIG_PATH` (prepending `VERIFY_KAWA_PKG_CONFIG_PATH` if set) and fails if it is missing; prepends its `libdir` to `LD_LIBRARY_PATH`; sets `CGO_ENABLED=1`, `GOTOOLCHAIN=auto`.
 2. Unsets `WAYLAND_DISPLAY` and requires `DISPLAY` (it fails rather than guess one) so kawa uses the **X11 backend**, not another agent’s compositor. It then creates the `WM_PROTOCOLS`, `WM_DELETE_WINDOW`, `_NET_WM_NAME` and `UTF8_STRING` atoms on that display: the X11 backend only looks them up, so on a fresh X server its window would stay untitled and `screenshot.sh` could not find it.
 3. Creates `XDG_RUNTIME_DIR=$VERIFY_KAWA_HOME/run` with mode **0700**. Without this, kawa dies with `XDG_RUNTIME_DIR is invalid or not set` / `can't auto add wayland socket`. DRM FD / dmabuf messages on stderr are noisy but non-fatal until the socket fails.
-4. Builds `go build -o "$VERIFY_KAWA_HOME/bin/kawa" ./cmd/kawa`, compiles `.cursor/skills/verify-kawa/scripts/wayland-registry.c` → `$VERIFY_KAWA_HOME/bin/wayland-registry`, and, when `wayland-protocols` is on pkg-config, `activation-client.c` → `$VERIFY_KAWA_HOME/bin/activation-client` (protocol code generated with `wayland-scanner`).
+4. Builds `go build -o "$VERIFY_KAWA_HOME/bin/kawa" ./cmd/kawa`, compiles `.cursor/skills/verify-kawa/scripts/wayland-registry.c` → `$VERIFY_KAWA_HOME/bin/wayland-registry`, and, when `wayland-protocols` is on pkg-config and `wayland-scanner` is on `PATH`, `activation-client.c` → `$VERIFY_KAWA_HOME/bin/activation-client` (protocol code generated with `wayland-scanner`).
 5. Starts a private D-Bus session bus at `$XDG_RUNTIME_DIR/bus` (PID in `pids/dbus.pid`). Without it, GTK clients autolaunch a bus tied to the X display that later runs on the same display would share.
 6. Starts kawa in the background with `launch.sh`'s arguments; writes PID to `$VERIFY_KAWA_HOME/pids/kawa.pid`; captures stdout/stderr under `$VERIFY_KAWA_HOME/logs/`.
 7. Waits for ready log line: `Running Wayland compositor on WAYLAND_DISPLAY=...` (from `internal/kawa/kawa.go`). kawa then logs `Running Xwayland on DISPLAY=:N`, the display X clients inside kawa use.
@@ -49,7 +49,7 @@ source "$VERIFY_KAWA_HOME/env.sh"
 
 Never run as a DRM session. Never `pkill kawa`. Do not permanently unset the user’s session compositor.
 
-Flags (see `cmd/kawa/main.go`): `-terms`, `-bg`, `-bgscale`, `-out`.
+Flags (see `cmd/kawa/kawa.go`): `-terms`, `-bg`, `-bgscale`, `-out`.
 
 Ready: stderr contains `Running Wayland compositor on WAYLAND_DISPLAY=` and `kill -0` on the recorded PID succeeds.
 
@@ -73,11 +73,12 @@ Harness = process control + Wayland client against kawa’s socket. No Playwrigh
 | Boot | ready line + PID alive |
 | Client connect | `WAYLAND_DISPLAY=$VERIFY_KAWA_WAYLAND_DISPLAY XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR timeout 5 wayland-registry` prints `wl_compositor` (and other globals) and `globals=N` with N>0, exit 0 |
 | Status bar | screenshot shows the focused title; left-click on the bar → system menu (`Log Out`), right-click → main menu. Clock/time (README) is not implemented |
-| Window menu / New | right-click → menu items `New`, `Resize`, `Tile`, `Move`, `Close`, `Hide`, then hidden windows; `New` + right-drag starts a `-terms` child and maps its window in the box (screenshot) |
+| Window menu / New | right-click → menu items `New`, `Resize`, `Tile`, `Move`, `Close`, `Overview`, `Hide`, then hidden windows; `New` + right-drag starts a `-terms` child and maps its window in the box (screenshot) |
 | Window management | `Move` / `Resize` / `Close` / `Hide` + right-click a window (screenshots, `ps --ppid`) |
 | Maximize / tiling | menu `Tile` → right-click a window → it fills the area under the status bar (screenshot) |
 | Activation | `activation-client` windows; kawa log `activation request for "NAME": allowed=...` + screenshots |
 | Layer shell | swaybg, waybar, fuzzel, mako; kawa log `new layer surface ...` + screenshots |
+| Overview | menu `Overview` or a lone Super tap → every window scaled into a grid (screenshot); Escape, Super, or a click closes it |
 | Popups | GTK context menu near the screen corner stays on screen (screenshot) |
 | Xwayland | xclock via `New`; `xclip`/`xsel` ↔ `wl-copy`/`wl-paste` results |
 | Presentation | `WAYLAND_DEBUG` count of `wp_presentation_feedback…presented` grows in gtk4-demo |
@@ -91,10 +92,10 @@ wid=$(xwininfo -root -tree | sed -n 's/^ *\(0x[0-9a-f]*\) "wlroots - X11-1".*/\1
 shot=.cursor/skills/verify-kawa/scripts/screenshot.sh
 ```
 
-Menus open on button press with the last-chosen item (initially the first) under the pointer, shifted to stay on screen; releasing the same button selects the item under the pointer. Items are ~19 px apart. Release off the menu to cancel. Because of the shift, a menu opened near a screen edge does not have the expected item under the pointer. From the status bar the menu is pushed below the bar with item 0 at the pointer whatever was chosen last, so open menus there when the item matters:
+Menus open on button press with the last-chosen item (initially the first) under the pointer, shifted to stay on screen; releasing the same button selects the item under the pointer. Items are ~19 px apart. Release off the menu to cancel. Because of the shift, a menu opened near a screen edge does not have the expected item under the pointer. Menus are also kept 10 px inside every screen edge. From the status bar that puts the menu's top at y=10, over the bar, with item 0 under the pointer whatever was chosen last, so open menus there when the item matters:
 
 ```sh
-# barmenu I: pick main-menu item I (0 New, 1 Resize, 2 Tile, 3 Move, 4 Close, 5 Hide, 6+ hidden windows)
+# barmenu I: pick main-menu item I (0 New, 1 Resize, 2 Tile, 3 Move, 4 Close, 5 Overview, 6 Hide, 7+ hidden windows)
 barmenu() { xdotool mousemove --window "$wid" 600 10 mousedown 3 sleep 0.3 mousemove --window "$wid" 600 $((20+19*$1)) sleep 0.3 mouseup 3 sleep 0.3; }
 # bgc NAME CMD...: start a client against kawa, output in evidence, PID where cleanup.sh finds it
 bgc() { n=$1; shift; "$@" >"$VERIFY_KAWA_EVIDENCE/$n.stdout" 2>"$VERIFY_KAWA_EVIDENCE/$n.stderr" & echo $! >"$VERIFY_KAWA_HOME/pids/$n.pid"; }
@@ -139,6 +140,7 @@ Proof standards:
 - Record PID and socket name.
 - Never treat DRM FD warnings alone as failure; socket failure / missing ready line is failure.
 - Screenshot every visual feature with `screenshot.sh`. `xwd` grabs what is on screen, so windows overlapping kawa's appear in the image.
+- Wait about 250 ms (`sleep 0.3`) after anything that opens, closes, hides, or unhides a window before a screenshot. Those animate (open and close 240 ms, hide and unhide 150 ms), and an earlier grab shows a half-drawn window. To prove an animation itself, grab frames of the parent display with a cap, such as `mkdir -p "$VERIFY_KAWA_EVIDENCE/NAME"; timeout 4 ffmpeg -f x11grab -framerate 60 -video_size 1024x768 -i "$DISPLAY+0,0" -frames:v 60 "$VERIFY_KAWA_EVIDENCE/NAME/%03d.png"`, started just before the action. An uncapped capture fills the disk.
 - Mocks: none.
 
 ## Cleanup

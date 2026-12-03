@@ -23,7 +23,7 @@ Preconditions: `compositor-boot` proven; launched with `-terms "$VERIFY_KAWA_ROO
 - `act-launch`: `echo "$AC alpha launch $AC charlie start" >"$VERIFY_KAWA_HOME/new-cmd"`, `New` a box, then click inside `alpha`. `charlie` maps with focus and its title in the bar (`$shot act-launch-C`); the log shows `"charlie": allowed=true mapped=false`.
 - `act-refused`: `bgc bravo "$AC" bravo self 2`. After 2 s it has a red border and the bar keeps the old title (`$shot act-B-attention`, log `allowed=false mapped=true`). Click it: border gone, focused (`$shot act-B-clicked`).
 - `act-hidden-attention`: `bgc delta env ACTIVATION_CLIENT_MINIMIZE=1 "$AC" delta self 2`. kawa hides it on the minimize request; after 2 s the bar menu shows a red `delta` entry (`$shot act-hidden-attention`).
-- `act-unhide`: `mkfifo "$VERIFY_KAWA_HOME/echo.fifo"`, `bgc echo env ACTIVATION_CLIENT_MINIMIZE=1 "$AC" echo fifo "$VERIFY_KAWA_HOME/echo.fifo"` (it hides). Then `New` with `$AC writer launch sh -c 'echo "$XDG_ACTIVATION_TOKEN" >'"$VERIFY_KAWA_HOME"'/echo.fifo'` in `new-cmd` and click `writer`. `echo` comes back focused (`$shot act-fifo-unhidden`, log `allowed=true`).
+- `act-unhide`: `mkfifo "$VERIFY_KAWA_HOME/echo.fifo"`, `bgc echo env ACTIVATION_CLIENT_MINIMIZE=1 "$AC" echo fifo "$VERIFY_KAWA_HOME/echo.fifo"` (it hides). Then `New` with `$AC writer launch sh -c 'echo "$XDG_ACTIVATION_TOKEN" >'"$VERIFY_KAWA_HOME"'/echo.fifo'` in `new-cmd` and click `writer`. `echo` comes back focused with the unhide animation (`sleep 0.3`, then `$shot act-fifo-unhidden`, log `allowed=true`).
 - Keep `$VERIFY_KAWA_HOME/logs/new.log` (the `New` clients' output) in evidence before cleanup.
 
 ## Gotchas
