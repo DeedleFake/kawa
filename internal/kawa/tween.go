@@ -60,9 +60,9 @@ func (server *Server) scheduleFrames() {
 	}
 }
 
-// startBoundsTween makes view draw itself moving from from to its
-// logical bounds. To continue from wherever the view is drawn, pass
-// presentBounds. To unhide it, pass anim.Shrink of its bounds.
+// startBoundsTween makes view draw itself moving from from to where it
+// rests. To continue from wherever the view is drawn, pass
+// presentBounds. To unhide it, pass anim.Shrink of where it rests.
 func (server *Server) startBoundsTween(view *View, from geom.Rect[float64]) {
 	server.startTween(view, tweenMove, from, tweenDuration, anim.OutCubic)
 }
@@ -104,21 +104,21 @@ type pose struct {
 	border, surfaces bool
 }
 
-func (view *View) pose(now time.Time) pose {
-	b := view.Bounds()
+// pose returns how view is drawn at now when it rests at rest.
+func (view *View) pose(now time.Time, rest geom.Rect[float64]) pose {
 	if !view.tweening(now) {
-		return pose{frame: b.Inset(-WindowBorder), content: b, border: view.hasBorder(), surfaces: true}
+		return pose{frame: rest.Inset(-WindowBorder), content: rest, border: view.hasBorder(), surfaces: true}
 	}
 
 	progress := view.tween.timing.Progress(now)
 	switch view.tween.kind {
 	case tweenOpen:
-		return view.openPose(b, progress)
+		return view.openPose(rest, progress)
 	case tweenHide:
 		pb := anim.Rect(anim.Shrink(view.tween.from), view.tween.from, anim.OutCubic(1-progress))
 		return pose{frame: pb.Inset(-WindowBorder), content: pb, border: view.hasBorder(), surfaces: true}
 	default:
-		pb := anim.Rect(view.tween.from, b, progress)
+		pb := anim.Rect(view.tween.from, rest, progress)
 		return pose{frame: pb.Inset(-WindowBorder), content: pb, border: view.hasBorder(), surfaces: true}
 	}
 }
@@ -129,13 +129,13 @@ func (view *View) pose(now time.Time) pose {
 // same height, so only its width changes as it grows into the line.
 // Both are drawn in the border color even for a window that has no
 // border. The window's contents show up once the line starts growing.
-func (view *View) openPose(b geom.Rect[float64], progress float64) pose {
-	rest := b
+func (view *View) openPose(rest geom.Rect[float64], progress float64) pose {
+	outer := rest
 	if view.hasBorder() {
-		rest = b.Inset(-WindowBorder)
+		outer = rest.Inset(-WindowBorder)
 	}
 
-	frame := anim.Open(rest, 2*WindowBorder, progress)
+	frame := anim.Open(outer, 2*WindowBorder, progress)
 	p := pose{frame: frame, content: frame, surfaces: frame.Dy() > 2*WindowBorder}
 	if view.hasBorder() {
 		p.content = frame.Inset(WindowBorder)
@@ -147,9 +147,10 @@ func (view *View) openPose(b geom.Rect[float64], progress float64) pose {
 	return p
 }
 
-// presentBounds returns where view's contents are drawn at now.
-func (view *View) presentBounds(now time.Time) geom.Rect[float64] {
-	return view.pose(now).content
+// presentBounds returns where view's contents are drawn at now when it
+// rests at rest.
+func (view *View) presentBounds(now time.Time, rest geom.Rect[float64]) geom.Rect[float64] {
+	return view.pose(now, rest).content
 }
 
 // closingView is a window that is closing. Its surfaces are gone, so
@@ -191,11 +192,14 @@ func (server *Server) animating(now time.Time) bool {
 			return true
 		}
 	}
-	for _, views := range [][]*View{server.tiled, server.views, server.hidden} {
-		for _, view := range views {
-			if view.tweening(now) {
-				return true
-			}
+	for view := range server.arrangedViews() {
+		if view.tweening(now) {
+			return true
+		}
+	}
+	for _, view := range server.hidden {
+		if view.tweening(now) {
+			return true
 		}
 	}
 	return false

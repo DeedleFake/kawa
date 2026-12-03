@@ -3,6 +3,7 @@ package kawa
 import (
 	"image"
 	"image/color"
+	"iter"
 	"slices"
 	"time"
 
@@ -12,6 +13,16 @@ import (
 
 type Framer interface {
 	Frame(*Server, *Output, wlr.RenderPass)
+}
+
+// ViewArranger is implemented by modes that draw windows somewhere
+// other than where they are.
+type ViewArranger interface {
+	// ArrangedViews yields the windows to draw, bottom first, each with
+	// the rectangle that it rests in.
+	ArrangedViews() iter.Seq2[*View, geom.Rect[float64]]
+	// Rearrange is called after a window maps or is destroyed.
+	Rearrange(*Server)
 }
 
 func (server *Server) onFrame(out *Output) {
@@ -82,21 +93,35 @@ func (server *Server) renderBG(out *Output, pass wlr.RenderPass) {
 	)
 }
 
-func (server *Server) renderViews(out *Output, pass wlr.RenderPass, now time.Time) {
-	for _, view := range server.tiled {
-		if !view.Mapped() {
-			continue
-		}
-
-		server.renderView(out, pass, view, now)
+// arrangedViews yields the windows to draw, bottom first, each with the
+// rectangle that it rests in. Unless the mode arranges them, those are
+// the tiled and floating windows where they are.
+func (server *Server) arrangedViews() iter.Seq2[*View, geom.Rect[float64]] {
+	if m, ok := server.inputMode.(ViewArranger); ok {
+		return m.ArrangedViews()
 	}
 
-	for _, view := range server.views {
+	return func(yield func(*View, geom.Rect[float64]) bool) {
+		for _, view := range server.tiled {
+			if !yield(view, view.Bounds()) {
+				return
+			}
+		}
+		for _, view := range server.views {
+			if !yield(view, view.Bounds()) {
+				return
+			}
+		}
+	}
+}
+
+func (server *Server) renderViews(out *Output, pass wlr.RenderPass, now time.Time) {
+	for view, rest := range server.arrangedViews() {
 		if !view.Mapped() {
 			continue
 		}
 
-		server.renderView(out, pass, view, now)
+		server.renderView(out, pass, view, view.pose(now, rest))
 	}
 
 	for _, view := range server.hidden {
@@ -104,12 +129,11 @@ func (server *Server) renderViews(out *Output, pass wlr.RenderPass, now time.Tim
 			continue
 		}
 
-		server.renderView(out, pass, view, now)
+		server.renderView(out, pass, view, view.pose(now, view.Bounds()))
 	}
 }
 
-func (server *Server) renderView(out *Output, pass wlr.RenderPass, view *View, now time.Time) {
-	p := view.pose(now)
+func (server *Server) renderView(out *Output, pass wlr.RenderPass, view *View, p pose) {
 	// A window that draws its own decorations still gets a border while
 	// it wants attention, or there would be nothing to show it.
 	if p.border {

@@ -22,6 +22,7 @@ var (
 		"Move",
 		"Close",
 		"Hide",
+		"Overview",
 	}
 
 	systemMenuText = []string{
@@ -95,6 +96,9 @@ type Server struct {
 	inputMode InputMode
 	// pressed holds the pointer buttons that are currently down.
 	pressed map[wlr.CursorButton]struct{}
+	// superTap is set while a Super key is down and nothing else has
+	// been pressed since it went down.
+	superTap bool
 
 	onNewOutputListener             wlr.Listener
 	onNewInputListener              wlr.Listener
@@ -224,6 +228,7 @@ func (server *Server) initMainMenu() {
 		server.onMainMenuMove,
 		server.onMainMenuClose,
 		server.onMainMenuHide,
+		server.onMainMenuOverview,
 	}
 
 	items := func(yield func(*MenuItem) bool) {
@@ -274,6 +279,10 @@ func (server *Server) onMainMenuHide() {
 		server.hideView(view)
 		server.startNormal()
 	})
+}
+
+func (server *Server) onMainMenuOverview() {
+	server.startOverview()
 }
 
 func (server *Server) initSystemMenu() {

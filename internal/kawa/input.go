@@ -26,6 +26,18 @@ type CursorRequester interface {
 	RequestCursor(*Server, wlr.Surface, int, int)
 }
 
+// KeyPresser is implemented by modes that take every key press instead
+// of the focused window.
+type KeyPresser interface {
+	KeyPressed(*Server, []xkb.KeySym)
+}
+
+// SuperTapper is implemented by modes that do something when a Super key
+// is pressed and released without anything else being pressed.
+type SuperTapper interface {
+	SuperTapped(*Server)
+}
+
 type Keyboard struct {
 	Device wlr.Keyboard
 
@@ -58,6 +70,14 @@ func (server *Server) onKeyboardKey(kb *Keyboard, code uint32, update bool, stat
 }
 
 func (server *Server) onKeyboardKeyPressed(kb *Keyboard, code uint32, update bool, t time.Time) {
+	syms := kb.syms(code)
+	server.superTap = slices.ContainsFunc(syms, isSuper) && (len(kb.Device.Keycodes()) == 1) && (len(server.pressed) == 0)
+
+	if m, ok := server.inputMode.(KeyPresser); ok {
+		m.KeyPressed(server, syms)
+		return
+	}
+
 	if server.handleKeyboardShortcut(kb, code, t) {
 		return
 	}
@@ -69,6 +89,23 @@ func (server *Server) onKeyboardKeyPressed(kb *Keyboard, code uint32, update boo
 func (server *Server) onKeyboardKeyReleased(kb *Keyboard, code uint32, update bool, t time.Time) {
 	server.seat.SetKeyboard(kb.Device)
 	server.seat.KeyboardNotifyKey(t, code, wlr.KeyStateReleased)
+
+	if !server.superTap || !slices.ContainsFunc(kb.syms(code), isSuper) {
+		return
+	}
+	server.superTap = false
+	if m, ok := server.inputMode.(SuperTapper); ok {
+		m.SuperTapped(server)
+	}
+}
+
+func (kb *Keyboard) syms(code uint32) []xkb.KeySym {
+	// xkbcommon keycodes are evdev ones plus 8.
+	return kb.Device.XKBState().Syms(xkb.KeyCode(code + 8))
+}
+
+func isSuper(sym xkb.KeySym) bool {
+	return (sym == xkb.KeySymSuper_L) || (sym == xkb.KeySymSuper_R)
 }
 
 func (server *Server) onCursorMotion(dev wlr.Pointer, t time.Time, dx, dy float64) {
@@ -92,6 +129,7 @@ func (server *Server) onCursorMotionAbsolute(dev wlr.Pointer, t time.Time, x, y 
 func (server *Server) onCursorButton(dev wlr.Pointer, t time.Time, b wlr.CursorButton, state wlr.ButtonState) {
 	switch state {
 	case wlr.ButtonPressed:
+		server.superTap = false
 		server.pressed[b] = struct{}{}
 		m, ok := server.inputMode.(CursorButtonPresser)
 		if ok {
@@ -107,6 +145,7 @@ func (server *Server) onCursorButton(dev wlr.Pointer, t time.Time, b wlr.CursorB
 }
 
 func (server *Server) onCursorAxis(dev wlr.Pointer, t time.Time, source wlr.AxisSource, orient wlr.AxisOrientation, delta float64, deltaDiscrete int32, relativeDirection wlr.AxisRelativeDirection) {
+	server.superTap = false
 	server.seat.PointerNotifyAxis(t, orient, delta, deltaDiscrete, source, relativeDirection)
 }
 
