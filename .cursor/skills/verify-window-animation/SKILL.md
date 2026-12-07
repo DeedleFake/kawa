@@ -1,21 +1,23 @@
 ---
 name: verify-window-animation
-description: "Check how one kawa window is drawn as it opens, hides, and closes, and that its closing animation starts only where the window was on screen. Use when a change touches onMapView, onDestroyView, startClosing, view.shown, hideView, unhideView, startHideTween, the overview's Rearrange or exit, renderViews, or renderClosing."
+description: "Check how one kawa window is drawn as it opens, hides, and closes, and that a window closed while it isn't visible plays no closing animation. Use when a change touches onMapView, onDestroyView, startClosing, view.shown, updateShown, onFrame, hideView, unhideView, startHideTween, the overview's Rearrange or exit, renderViews, or renderClosing."
 ---
 
 # Verify window animation
 
-When a window goes away, kawa draws it closing in the place it was. That is the `closing` list, which `startClosing` fills and `renderClosing` draws. The promise: a closing animation starts only for a window that was drawn where it rests at that moment.
+When a window goes away, kawa draws it closing in the place it was. That is the `closing` list, which `startClosing` fills and `renderClosing` draws. The promise, in the user's words: a window that is closed while it isn't visible plays no animation. A visible window still does.
 
-If kawa breaks it, a window the user could not see flashes as it closes. A window that was unmapped has empty `Bounds()`, and wlroots fills the whole output for an empty rect, so the flash covers the screen in the border color.
+`view.shown` carries it: whether the last frame drawn had the view on screen. `updateShown` sets it after each frame, and the XDG commit listener clears it when a client unmaps, because that resets the surface's geometry. `onDestroyView` starts the animation only when `shown` is set, the view isn't hidden, and the overview isn't open.
+
+If kawa breaks it, a window the user could not see flashes as it closes. An XDG surface that was unmapped has empty `Bounds()`, and wlroots fills the whole output for an empty rect, so the flash covers the screen in the border color.
 
 ## When a change touches this
 
 Read the diff for any of these:
 
-- the commit listener in `addXDGToplevel`, `onMapView`, `onDestroyView`, `hideView`, `unhideView`, `tileView`, and `untileView` in `internal/kawa/view.go`, and the `shown` and `tween` fields on `View`
+- the commit listener in `addXDGToplevel`, `updateShown`, `onMapView`, `onDestroyView`, `hideView`, `unhideView`, `tileView`, and `untileView` in `internal/kawa/view.go`, and the `shown` and `tween` fields on `View`
 - `startClosing`, `startHideTween`, `startBoundsTween`, `startOpenTween`, `hiding`, and `closingView` in `internal/kawa/tween.go`
-- `renderViews`, `renderClosing`, and `arrangedViews` in `internal/kawa/render.go`
+- `onFrame`, `renderViews`, `renderClosing`, and `arrangedViews` in `internal/kawa/render.go`
 - `startOverview`, `Rearrange`, `arrangeOverview`, and `exit` in `internal/kawa/overview.go`
 - any new listener for a view's unmap
 
@@ -23,7 +25,7 @@ A change that only edits durations, easing, or colors does not touch this check.
 
 ## The check
 
-The question is whether some order of map, unmap, hide, overview, and destroy reaches a closing animation for a window that was not drawn. That is a model-checking question. The model is TLA+. TLC is the checker. Java 21 is enough. The pinned jar is TLC 1.7.4.
+The question is whether some order of map, unmap, hide, overview, and destroy reaches a closing animation for a window that was not on screen, or one that has no bounds to start from. That is a model-checking question. The model is TLA+. TLC is the checker. Java 21 is enough. The pinned jar is TLC 1.7.4.
 
 Read `/statechart` and run it on `WindowAnimation.tla`. The config file and the view module sit in this directory. `/statechart` reads the result. Do not copy its flags into this skill. They change between machines.
 
@@ -33,7 +35,9 @@ Each action in `WindowAnimation.tla` names the function it stands for. One actio
 
 ## What holds
 
-`ClosingStartsWhereDrawn` says that when `startClosing` ran for the window, the window was mapped, in `server.views` or `server.tiled`, and drawn outside the overview at the moment `onDestroyView` ran.
+- `ClosingStartsWhereDrawn`: `startClosing` ran only if the last frame drawn had the window on screen. It counts a mapped window in a slot, at rest, or shrinking away.
+- `ClosingStartsFromBounds`: `startClosing` did not run for an XDG window that was unmapped and has not mapped since. Its geometry is reset, so its bounds are empty.
+- `ClosingStartsAtRest`: `startClosing` did not run for a hidden window or while the overview was open, because both draw the window away from where it rests.
 
 The model has one window, after `addView` put it in `server.views`, and the following state:
 
@@ -41,36 +45,42 @@ The model has one window, after `addView` put it in `server.views`, and the foll
 - `Mapped()` and `shown`
 - whether a hide tween is running
 - whether the overview is open, and whether it gave the window a slot
+- whether the last frame had it on screen, and whether an XDG unmap reset its geometry
 
-"Normal" stands for every mode that is not the overview. Tween timing is not state: a tween is running or done. The open and bounds tweens only change where the window is drawn, not whether, so they are not variables. `XdgClientUnmaps` is an XDG commit with no buffer. The commit listener sees the surface unmapped and clears `shown`. `XwaylandWithdraws` is an X11 window unmapped while it lives on, so Xwayland dissociates and only `Mapped()` changes. Either way the view stays in its list. A window destroyed while mapped is unmapped first, by wlroots for XDG and by the X11 UnmapNotify for Xwayland, with no frame between, so `OnDestroyView` is both steps. `OverviewReplaced` is `startMove`, `startBorderResize`, or `startBorderResizeFrom` while the overview is open, which `verify-pointer-modes` shows can happen. The search is 56 distinct states.
+"Normal" stands for every mode that is not the overview. Tween timing is not state: a tween is running or done. The open and bounds tweens only change where the window is drawn, not whether, so they are not variables.
+
+- `FrameDrawn` is `onFrame` followed by `updateShown`. It is the only step that sets `shown`. `OnMapView` does not, so a window that maps and is destroyed before a frame plays no animation.
+- `XdgClientUnmaps` is an XDG commit with no buffer. It clears `shown` and resets the geometry.
+- `XwaylandWithdraws` is an X11 window unmapped while it lives on, whether by `XWithdrawWindow` or a plain `XUnmapWindow`. Xwayland dissociates, and only `Mapped()` changes.
+- A window destroyed while mapped is unmapped first, by wlroots for XDG and by the X11 UnmapNotify for Xwayland, with no frame between. `OnDestroyView` is both steps.
+- `OverviewReplaced` is `startMove`, `startBorderResize`, or `startBorderResizeFrom` while the overview is open, which `verify-pointer-modes` shows can happen.
+
+The search is 148 distinct states, depth 8.
 
 ## What the last run found
 
-`ClosingStartsWhereDrawn` fails on the fix commit (see the sync line), on the Xwayland path only. The shortest path has 3 steps:
+All three rules hold. Two bugs came before this, both from #34, and both are fixed.
 
-0. Not mapped yet.
-1. The window maps. `onMapView` sets `view.shown`.
-2. The X11 window is withdrawn and the client lives on. Xwayland dissociates, `Mapped()` is false, and `shown` stays set.
-3. The window is destroyed. `onDestroyView` sees `shown`, so `startClosing` runs where the window used to be.
+- **An XDG window unmapped, then destroyed.** The screen under the status bar filled with the border color for about 120 ms, because `shown` only meant "mapped once". The XDG commit listener now clears it, and `ClosingStartsFromBounds` models that.
+- **An X11 window withdrawn, then destroyed.** The border shrank where the window had been. wlroots dissociates an X11 window on every close, and `wlr_xwayland_surface.withdrawn` is true at destroy either way, so no event separates a withdraw from a close. Only a frame does. `updateShown` clears `shown` after a frame draws the window unmapped.
 
-A live replay showed it. An X11 window was withdrawn, and a second later it was destroyed. Its border then shrank where it had been. A mapped X11 window that was destroyed shrank with no gap.
+The frame-based rule did not replace the XDG commit clear. An XDG client that unmaps and destroys in one batch has no frame between, so only the commit-time clear stops a full-screen flash. A live replay without it flashed the whole output.
 
-This is left as it is on purpose. wlroots dissociates an X11 window before it destroys it on every close, so a dissociate cannot tell a withdraw from a close. Clearing `shown` on a dissociate would take away every X11 window's closing animation. Starting the animation at the unmap would animate windows that only hide. Both change what the user sees, so the choice is the maintainer's.
+An X11 window that is withdrawn and destroyed with no frame between is visible until the destroy, so it still animates. That follows the rule, because the last frame drawn showed it.
 
-### Fixed: closing animation for an unmapped XDG window
-
-`76f7ac7` also failed on the XDG path: map, commit with no buffer, then destroy. The screen under the status bar filled with the border color for about 120 ms, because the unmapped surface has empty bounds. It was introduced in `a9680d8` (#34). `view.shown` meant "mapped once". Now the commit listener in `addXDGToplevel` clears it when a commit leaves the surface unmapped. `XdgClientUnmaps` models that, and with `XwaylandWithdraws` removed the rule holds on 36 states. After the fix, nothing is drawn.
-
+Live replays drove an XDG and an X11 client through each case. A withdraw, a plain `XUnmapWindow`, and an XDG unmap, each followed by a later destroy, drew nothing. A normal close of either kind shrank, and an X11 unmap and destroy in one batch shrank.
 
 A failure you can walk through the Go, one action per step, is a bug in the code. A failure you cannot walk is a mistake in the model. Fix the model. Do not weaken `ClosingStartsWhereDrawn` so that a real failure disappears.
 
 ## Prove a break, then put it back
 
-Run these on a scratch copy outside the repo. Leave the rule as written, and do not commit the scratch.
+Run these on a scratch copy outside the repo. Leave the rules as written, and do not commit the scratch.
 
-1. Remove `XwaylandWithdraws` from `Next`. The rule holds on 36 states. Then make `XdgClientUnmaps` keep `shown`, as if the commit listener did not clear it. It fails in three steps: map, the XDG client unmaps, then destroy. Restore `shown' = FALSE`.
-2. In that copy, drop `list # "hidden"` from the `closing'` condition in `OnDestroyView`, as if `onDestroyView` lost its `isViewHidden` check. It fails in three steps: hide, map, then destroy.
-3. Restore that condition, then drop `mode # "overview"`, as if the `ViewArranger` check were gone. It fails in three steps: map, the overview opens, then destroy.
+1. In `FrameDrawn`, make `shown'` equal `shown \/ (mapped /\ list # "hidden")`, so a frame never clears it. `ClosingStartsWhereDrawn` fails in five steps: map, a frame, the X11 window is withdrawn, a frame, then destroy.
+2. In `OnMapView`, set `shown' = TRUE`. `ClosingStartsWhereDrawn` fails in two steps: map, then destroy.
+3. In `XdgClientUnmaps`, make `shown'` equal `shown`, as if the commit listener did not clear it. `ClosingStartsFromBounds` fails in four steps: map, a frame, the XDG client unmaps, then destroy.
+4. Drop `list # "hidden"` from the `closing'` condition in `OnDestroyView`. `ClosingStartsAtRest` fails in four steps: map, a frame, hide, then destroy.
+5. Restore that, then drop `mode # "overview"`. `ClosingStartsAtRest` fails in four steps: map, a frame, the overview opens, then destroy.
 
 ## After the code changes
 
@@ -82,7 +92,8 @@ When the code moved and this skill was not used, use `/maintain-formal-verificat
 
 | Code | Model action |
 | --- | --- |
-| `onMapView` sets `shown`, `startOpenTween`, deferred `Rearrange` | `OnMapView` |
+| `onMapView`, `startOpenTween`, deferred `Rearrange` | `OnMapView` |
+| `onFrame`, `updateShown` | `FrameDrawn` |
 | `addXDGToplevel` commit listener, a commit with no buffer | `XdgClientUnmaps` |
 | Xwayland dissociate, no kawa handler for the view | `XwaylandWithdraws` |
 | `hideView`, `startHideTween` outside the overview | `HideView` |
