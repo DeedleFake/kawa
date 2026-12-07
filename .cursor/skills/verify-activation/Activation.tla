@@ -27,7 +27,8 @@
 \*   PointerDown         onCursorButton records a pressed button (input.go).
 \*   PointerUp           onCursorButton forgets it (input.go).
 \*   PointerFocusesView  inputModeNormal.CursorButtonPressed calls
-\*                       focusView on this window (mode.go).
+\*                       focusView on this window (mode.go). So does
+\*                       inputModeOverview.exit (overview.go).
 \*   PointerFocusesAway  the seat's focused surface leaves this window.
 \*                       surfaceHasFocus reads that.
 \*   ExclusiveLayerOn    focusLayer runs because exclusiveLayer() is set.
@@ -363,7 +364,9 @@ PointerUp ==
        denialMissedAttention, focusedFromDenial
      >>
 
-\* CursorButtonPressed on this window calls focusView.
+\* CursorButtonPressed on this window calls focusView. So does
+\* inputModeOverview.exit for the window that was clicked, after
+\* unhideView if it was hidden. It runs the same focusView.
 PointerFocusesView ==
   /\ mapped
   /\ ~exclusive

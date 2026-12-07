@@ -80,6 +80,6 @@ When the code moved and this skill was not used, use `/maintain-formal-verificat
 | `resizeNewView` from `addView` and the XDG initial commit | `ResizeRead` |
 | `onMapView` | `Map` |
 
-Sync commit: `00cefb0f4af37ddb1de5fa4ec849d6e61ac9e2b4`
+Sync commit: `56b75563eaa95ae6aa85cd11a3206bfb2da4d46b`
 
-That commit is the model and this skill, confirmed against `master` at `183c57a28dd95391af3ad5f4910cd6a06929b14f`. The commit that only records this SHA does not change the model. Do not move the sync commit to it.
+That commit is the model and this skill, confirmed against `master` at `76f7ac7116c74caa75faaf36066b37143487d775`. The commit that only records this SHA does not change the model. Do not move the sync commit to it.
