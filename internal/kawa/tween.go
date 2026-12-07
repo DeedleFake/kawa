@@ -162,21 +162,25 @@ type closingView struct {
 	color color.Color
 }
 
-// startClosing draws a window that is going away closing, in the place
-// that view is.
-func (server *Server) startClosing(view *View) {
+// restFrame returns the outside edge of view's border when it rests.
+func (view *View) restFrame() geom.Rect[float64] {
 	frame := view.Bounds()
 	if view.hasBorder() {
 		frame = frame.Inset(-WindowBorder)
 	}
+	return frame
+}
 
+// startClosing draws a window that is going away closing, in the place
+// that the last frame drawn had view in.
+func (server *Server) startClosing(view *View) {
 	server.closing = append(server.closing, closingView{
 		timing: anim.Timing{
 			Start:    time.Now(),
 			Duration: openDuration,
 			Ease:     anim.Linear,
 		},
-		frame: frame,
+		frame: view.shownFrame,
 		color: server.borderColor(view),
 	})
 	server.scheduleFrames()
