@@ -48,8 +48,9 @@
 \* Xwayland surface. Two buttons, left and right. Two keys: Super and
 \* Escape. Other keys are left out; holding one only stops a Super tap.
 \* One client keeps the keyboard focus. A focus change sends that
-\* client a leave and the next one an enter with the held keys, so it
-\* can only rebalance a key count; the model leaves it out.
+\* client a leave and the next one an enter with the held keys, and
+\* keyboardEnter empties takenKeys, so it can only rebalance a key
+\* count; the model leaves it out.
 \* The cursor is a hit target, not a coordinate. inView and prevEdges
 \* are not state: CursorMoved writes them only to pick a cursor image.
 
@@ -74,11 +75,12 @@ VARIABLES
   superTap,     \* server.superTap
   keyDown,      \* keys that are physically down
   keyDelivered, \* KeyboardNotifyKey press calls minus release calls, per key
+  keyTaken,     \* Keyboard.takenKeys: down keys whose press the overview took
   xwayland,     \* the view is an Xwayland surface, not an XDG toplevel
   boxPending    \* server.newViews holds a box for a program not yet mapped
 
 vars == <<mode, view, pressed, delivered, menuBtn, selectThen, resizing,
-          dragging, started, alive, dim, superTap, keyDown, keyDelivered,
+          dragging, started, alive, dim, superTap, keyDown, keyDelivered, keyTaken,
           xwayland, boxPending>>
 
 Down(b) == [pressed EXCEPT ![b] = TRUE]
@@ -86,9 +88,16 @@ Up(b) == [pressed EXCEPT ![b] = FALSE]
 Plus(b) == [delivered EXCEPT ![b] = @ + 1]
 Minus(b) == [delivered EXCEPT ![b] = @ - 1]
 
-\* Every mode field. dim is passed through by Rest and set only by the
-\* actions that call startOverviewScrim.
-Base(m, v, p, d, mb, st, rz, dr, sd, al, dm) ==
+\* setInputMode. The scrim fades in when the mode becomes the overview
+\* and out when it stops being the overview. Any other step leaves it.
+ScrimAfter(m) ==
+  CASE m = "overview" /\ mode # "overview" -> "in"
+    [] m # "overview" /\ mode = "overview" -> "out"
+    [] OTHER -> dim
+
+\* Every mode field. Every step that changes the mode goes through
+\* setInputMode.
+Base(m, v, p, d, mb, st, rz, dr, sd, al) ==
   /\ mode' = m
   /\ view' = v
   /\ pressed' = p
@@ -99,14 +108,14 @@ Base(m, v, p, d, mb, st, rz, dr, sd, al, dm) ==
   /\ dragging' = dr
   /\ started' = sd
   /\ alive' = al
-  /\ dim' = dm
+  /\ dim' = ScrimAfter(m)
 
 \* A pointer step. A new press clears superTap in onCursorButton.
 \* Keys, the view's kind, and the New box do not change.
 Rest(m, v, p, d, mb, st, rz, dr, sd, al) ==
-  /\ Base(m, v, p, d, mb, st, rz, dr, sd, al, dim)
+  /\ Base(m, v, p, d, mb, st, rz, dr, sd, al)
   /\ superTap' = IF \E b \in Buttons : p[b] /\ ~pressed[b] THEN FALSE ELSE superTap
-  /\ UNCHANGED <<keyDown, keyDelivered, xwayland, boxPending>>
+  /\ UNCHANGED <<keyDown, keyDelivered, keyTaken, xwayland, boxPending>>
 
 ToNormal(p, d, v) == Rest("normal", v, p, d, "none", "none", FALSE, FALSE, FALSE, TRUE)
 ToMenu(p, d, btn) == Rest("menu", view, p, d, btn, "none", FALSE, FALSE, FALSE, TRUE)
@@ -118,15 +127,15 @@ ToNew(p, d, dr, sd) == Rest("new", view, p, d, "none", "none", FALSE, dr, sd, TR
 Stay(p) == Rest(mode, view, p, delivered, menuBtn, selectThen, resizing, dragging, started, TRUE)
 LogOut(p) == Rest("normal", view, p, delivered, "none", "none", FALSE, FALSE, FALSE, FALSE)
 
-\* startOverview: startOverviewScrim(1), then the overview mode.
-OverviewMode(p, d) == Base("overview", view, p, d, "none", "none", FALSE, FALSE, FALSE, TRUE, "in")
+\* startOverview: setInputMode with the overview.
+OverviewMode(p, d) == Base("overview", view, p, d, "none", "none", FALSE, FALSE, FALSE, TRUE)
 ToOverview(p, d) ==
   /\ OverviewMode(p, d)
   /\ superTap' = IF \E b \in Buttons : p[b] /\ ~pressed[b] THEN FALSE ELSE superTap
-  /\ UNCHANGED <<keyDown, keyDelivered, xwayland, boxPending>>
+  /\ UNCHANGED <<keyDown, keyDelivered, keyTaken, xwayland, boxPending>>
 
-\* inputModeOverview.exit: startOverviewScrim(0), then startNormal.
-ExitMode(p, v) == Base("normal", v, p, delivered, "none", "none", FALSE, FALSE, FALSE, TRUE, "out")
+\* inputModeOverview.exit: startNormal.
+ExitMode(p, v) == Base("normal", v, p, delivered, "none", "none", FALSE, FALSE, FALSE, TRUE)
 
 AnyPressed == \E b \in Buttons : pressed[b]
 
@@ -145,6 +154,7 @@ Init ==
   /\ superTap = FALSE
   /\ keyDown = [k \in Keys |-> FALSE]
   /\ keyDelivered = [k \in Keys |-> 0]
+  /\ keyTaken = [k \in Keys |-> FALSE]
   /\ xwayland \in BOOLEAN
   /\ boxPending = FALSE
 
@@ -327,9 +337,9 @@ ResizeDrag ==
 \* true. A box that is still too small leaves the state alone.
 NewDrag ==
   /\ alive /\ mode = "new" /\ dragging /\ started = FALSE
-  /\ Base("new", view, pressed, delivered, "none", "none", FALSE, TRUE, TRUE, TRUE, dim)
+  /\ Base("new", view, pressed, delivered, "none", "none", FALSE, TRUE, TRUE, TRUE)
   /\ boxPending' = TRUE
-  /\ UNCHANGED <<superTap, keyDown, keyDelivered, xwayland>>
+  /\ UNCHANGED <<superTap, keyDown, keyDelivered, keyTaken, xwayland>>
 
 \* view.go, XDG OnRequestMove. The handler runs only while
 \* len(pressed) > 0, then startMove. A request that is already in
@@ -365,10 +375,10 @@ XwaylandRequestResize ==
 MapNewView ==
   /\ alive /\ boxPending /\ view = "absent"
   /\ IF AnyPressed
-     THEN Base("border", "floating", pressed, delivered, "none", "none", FALSE, FALSE, FALSE, TRUE, dim)
-     ELSE Base(mode, "floating", pressed, delivered, menuBtn, selectThen, resizing, dragging, started, TRUE, dim)
+     THEN Base("border", "floating", pressed, delivered, "none", "none", FALSE, FALSE, FALSE, TRUE)
+     ELSE Base(mode, "floating", pressed, delivered, menuBtn, selectThen, resizing, dragging, started, TRUE)
   /\ boxPending' = FALSE
-  /\ UNCHANGED <<superTap, keyDown, keyDelivered>>
+  /\ UNCHANGED <<superTap, keyDown, keyDelivered, keyTaken>>
   /\ xwayland' \in BOOLEAN
 
 \* onMapView for a window whose program has no box, which can happen
@@ -376,8 +386,8 @@ MapNewView ==
 \* centered and floats. The mode stays.
 MapView ==
   /\ alive /\ view = "absent"
-  /\ Base(mode, "floating", pressed, delivered, menuBtn, selectThen, resizing, dragging, started, TRUE, dim)
-  /\ UNCHANGED <<superTap, keyDown, keyDelivered, boxPending>>
+  /\ Base(mode, "floating", pressed, delivered, menuBtn, selectThen, resizing, dragging, started, TRUE)
+  /\ UNCHANGED <<superTap, keyDown, keyDelivered, keyTaken, boxPending>>
   /\ xwayland' \in BOOLEAN
 
 \* onExited. The program a box started has exited, and its entry in
@@ -386,7 +396,7 @@ ProgramExits ==
   /\ alive /\ boxPending
   /\ boxPending' = FALSE
   /\ UNCHANGED <<mode, view, pressed, delivered, menuBtn, selectThen, resizing,
-                 dragging, started, alive, dim, superTap, keyDown, keyDelivered, xwayland>>
+                 dragging, started, alive, dim, superTap, keyDown, keyDelivered, keyTaken, xwayland>>
 
 \* onDestroyView. Move, border resize, and the resize box implement
 \* TargetView, so destroying that view calls startNormal. Any other
@@ -413,19 +423,20 @@ OverviewRelease(b) ==
   /\ \/ ExitMode(Up(b), view)
      \/ /\ view = "hidden"
         /\ ExitMode(Up(b), "floating")
-  /\ UNCHANGED <<superTap, keyDown, keyDelivered, xwayland, boxPending>>
+  /\ UNCHANGED <<superTap, keyDown, keyDelivered, keyTaken, xwayland, boxPending>>
 
 \* onCursorAxis. A scroll clears superTap and goes to the seat.
 CursorAxis ==
   /\ alive /\ superTap
   /\ superTap' = FALSE
   /\ UNCHANGED <<mode, view, pressed, delivered, menuBtn, selectThen, resizing,
-                 dragging, started, alive, dim, keyDown, keyDelivered, xwayland, boxPending>>
+                 dragging, started, alive, dim, keyDown, keyDelivered, keyTaken, xwayland, boxPending>>
 
 \* onKeyboardKeyPressed. superTap is set when the key is Super, it is
 \* the only key down, and no button is down. A mode that is a
-\* KeyPresser, only the overview, takes the key and the seat never
-\* sees the press. The overview leaves through exit on Escape.
+\* KeyPresser, only the overview, takes the key: it goes in takenKeys
+\* and the seat never sees the press. The overview leaves through exit
+\* on Escape.
 \* Otherwise handleKeyboardShortcut returns false and the seat gets
 \* the press.
 KeyPress(k) ==
@@ -434,23 +445,30 @@ KeyPress(k) ==
   /\ superTap' = (k = "super" /\ ~AnyPressed /\ \A o \in Keys \ {k} : ~keyDown[o])
   /\ IF mode = "overview"
      THEN /\ keyDelivered' = keyDelivered
+          /\ keyTaken' = [keyTaken EXCEPT ![k] = TRUE]
           /\ IF k = "escape"
              THEN ExitMode(pressed, view)
              ELSE UNCHANGED <<mode, view, pressed, delivered, menuBtn, selectThen,
                               resizing, dragging, started, alive, dim>>
      ELSE /\ keyDelivered' = [keyDelivered EXCEPT ![k] = @ + 1]
+          /\ keyTaken' = keyTaken
           /\ UNCHANGED <<mode, view, pressed, delivered, menuBtn, selectThen,
                          resizing, dragging, started, alive, dim>>
   /\ UNCHANGED <<xwayland, boxPending>>
 
-\* onKeyboardKeyReleased. The seat always gets the release. Then, if
+\* onKeyboardKeyReleased. A taken key leaves takenKeys and the seat
+\* does not get its release. Any other release goes to the seat. Then, if
 \* superTap is still set and the key is Super, superTap clears and a
 \* SuperTapper mode acts: normal calls startOverview, the overview
 \* calls exit with no window picked.
 KeyRelease(k) ==
   /\ alive /\ keyDown[k]
   /\ keyDown' = [keyDown EXCEPT ![k] = FALSE]
-  /\ keyDelivered' = [keyDelivered EXCEPT ![k] = @ - 1]
+  /\ IF keyTaken[k]
+     THEN /\ keyTaken' = [keyTaken EXCEPT ![k] = FALSE]
+          /\ keyDelivered' = keyDelivered
+     ELSE /\ keyTaken' = keyTaken
+          /\ keyDelivered' = [keyDelivered EXCEPT ![k] = @ - 1]
   /\ IF superTap /\ k = "super"
      THEN /\ superTap' = FALSE
           /\ CASE mode = "normal" -> OverviewMode(pressed, delivered)
@@ -468,7 +486,7 @@ ScrimTweenDone ==
   /\ dim \in {"in", "out"}
   /\ dim' = IF dim = "in" THEN "on" ELSE "off"
   /\ UNCHANGED <<mode, view, pressed, delivered, menuBtn, selectThen, resizing,
-                 dragging, started, alive, superTap, keyDown, keyDelivered, xwayland, boxPending>>
+                 dragging, started, alive, superTap, keyDown, keyDelivered, keyTaken, xwayland, boxPending>>
 
 \* The event loop has returned. Keeps a logged-out session from
 \* looking like a deadlock.

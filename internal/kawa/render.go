@@ -63,6 +63,7 @@ func (server *Server) onFrame(out *Output) {
 
 	pass.Submit()
 	out.Output.CommitState(state)
+	server.updateShown()
 
 	if server.animating(now) || server.overviewScrim.running(now) {
 		out.Output.ScheduleFrame()

@@ -41,6 +41,11 @@ type SuperTapper interface {
 type Keyboard struct {
 	Device wlr.Keyboard
 
+	// takenKeys are the keys that are down and whose press a KeyPresser
+	// took instead of the focused surface. Their releases aren't sent
+	// to it either.
+	takenKeys []uint32
+
 	onModifiersListener wlr.Listener
 	onKeyListener       wlr.Listener
 	onDestroyListener   wlr.Listener
@@ -74,6 +79,7 @@ func (server *Server) onKeyboardKeyPressed(kb *Keyboard, code uint32, update boo
 	server.superTap = slices.ContainsFunc(syms, isSuper) && (len(kb.Device.Keycodes()) == 1) && (len(server.pressed) == 0)
 
 	if m, ok := server.inputMode.(KeyPresser); ok {
+		kb.takenKeys = append(kb.takenKeys, code)
 		m.KeyPressed(server, syms)
 		return
 	}
@@ -87,8 +93,12 @@ func (server *Server) onKeyboardKeyPressed(kb *Keyboard, code uint32, update boo
 }
 
 func (server *Server) onKeyboardKeyReleased(kb *Keyboard, code uint32, update bool, t time.Time) {
-	server.seat.SetKeyboard(kb.Device)
-	server.seat.KeyboardNotifyKey(t, code, wlr.KeyStateReleased)
+	if i := slices.Index(kb.takenKeys, code); i >= 0 {
+		kb.takenKeys = slices.Delete(kb.takenKeys, i, i+1)
+	} else {
+		server.seat.SetKeyboard(kb.Device)
+		server.seat.KeyboardNotifyKey(t, code, wlr.KeyStateReleased)
+	}
 
 	if !server.superTap || !slices.ContainsFunc(kb.syms(code), isSuper) {
 		return

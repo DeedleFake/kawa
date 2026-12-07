@@ -47,7 +47,9 @@ type View struct {
 	// attention is set when the client asked to be activated but
 	// wasn't allowed to be. It's cleared once the view gets focus.
 	attention bool
-	// shown is set once the view has mapped.
+	// shown is whether the last frame drawn had the view on screen. It
+	// is also cleared when an XDG client unmaps the view, before any
+	// frame is drawn.
 	shown bool
 
 	tween boundsTween
@@ -347,6 +349,12 @@ func (server *Server) addXDGToplevel(surface wlr.XDGSurface) {
 	// won't map until it is. A 0x0 size lets the client pick its own
 	// unless it was started from New.
 	view.onCommitListener = surface.Surface().OnCommit(func(s wlr.Surface) {
+		// A commit without a buffer unmaps the toplevel and resets its
+		// geometry, so a closing animation can't start from it, even
+		// if no frame has been drawn yet.
+		if !s.Mapped() {
+			view.shown = false
+		}
 		if surface.InitialCommit() {
 			// A client that unmaps starts over, and a size it never
 			// acked must not hold back its first configure.
@@ -382,6 +390,19 @@ func (server *Server) addXDGToplevel(surface wlr.XDGSurface) {
 	})
 
 	server.addView(&view)
+}
+
+// updateShown is called after a frame is drawn. A mapped window that
+// isn't hidden was on screen in that frame. Any other window wasn't.
+func (server *Server) updateShown() {
+	for _, views := range [][]*View{server.tiled, server.views} {
+		for _, view := range views {
+			view.shown = view.Mapped()
+		}
+	}
+	for _, view := range server.hidden {
+		view.shown = false
+	}
 }
 
 func (server *Server) onDestroyView(view *View) {
@@ -431,7 +452,6 @@ func (server *Server) onMapView(view *View) {
 
 	activate := view.activateOnMap
 	view.activateOnMap = false
-	view.shown = true
 
 	pid := view.PID()
 
@@ -552,6 +572,13 @@ func (server *Server) focusView(view *View, s wlr.Surface) {
 
 func (server *Server) keyboardEnter(s wlr.Surface) {
 	if k := server.seat.GetKeyboard(); k.Valid() {
+		// The enter lists every key that is down, taken or not, so the
+		// surface gets all of their releases.
+		for _, kb := range server.keyboards {
+			if kb.Device == k {
+				kb.takenKeys = nil
+			}
+		}
 		server.seat.KeyboardNotifyEnter(s, k.Keycodes(), k.Modifiers())
 	} else {
 		server.seat.KeyboardNotifyEnter(s, nil, wlr.KeyboardModifiers{})

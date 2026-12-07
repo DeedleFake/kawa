@@ -11,6 +11,22 @@ import (
 
 type InputMode any
 
+// setInputMode switches to m. The overview scrim fades in when that
+// opens the overview and out when it leaves it, whichever mode it
+// leaves to.
+func (server *Server) setInputMode(m InputMode) {
+	_, wasOverview := server.inputMode.(*inputModeOverview)
+	_, isOverview := m.(*inputModeOverview)
+	server.inputMode = m
+
+	switch {
+	case isOverview && !wasOverview:
+		server.startOverviewScrim(1)
+	case wasOverview && !isOverview:
+		server.startOverviewScrim(0)
+	}
+}
+
 type inputModeNormal struct {
 	inView    bool
 	prevEdges wlr.Edges
@@ -18,7 +34,7 @@ type inputModeNormal struct {
 
 func (server *Server) startNormal() {
 	server.setCursor("left_ptr")
-	server.inputMode = &inputModeNormal{}
+	server.setInputMode(&inputModeNormal{})
 }
 
 func (m *inputModeNormal) CursorMoved(server *Server, t time.Time) {
@@ -120,10 +136,10 @@ func (server *Server) startMove(view *View) {
 	server.focusView(view, view.Surface())
 
 	cc := server.cursorCoords()
-	server.inputMode = &inputModeMove{
+	server.setInputMode(&inputModeMove{
 		view: view,
 		off:  cc.Sub(view.Coords),
-	}
+	})
 }
 
 func (m *inputModeMove) CursorMoved(server *Server, t time.Time) {
@@ -179,11 +195,11 @@ func (server *Server) startBorderResize(view *View, edges wlr.Edges) {
 func (server *Server) startBorderResizeFrom(view *View, edges wlr.Edges, from geom.Rect[float64]) {
 	view.SetResizing(true)
 	server.focusView(view, view.Surface())
-	server.inputMode = &inputModeBorderResize{
+	server.setInputMode(&inputModeBorderResize{
 		view:  view,
 		edges: edges,
 		cur:   from,
-	}
+	})
 }
 
 func (m *inputModeBorderResize) CursorMoved(server *Server, t time.Time) {
@@ -277,7 +293,7 @@ func (server *Server) startMenu(m *Menu, btn wlr.CursorButton) {
 		btn: btn,
 	}
 	mode.CursorMoved(server, time.Now())
-	server.inputMode = &mode
+	server.setInputMode(&mode)
 }
 
 func (m *inputModeMenu) CursorMoved(server *Server, t time.Time) {
@@ -305,10 +321,10 @@ type inputModeSelectView struct {
 
 func (server *Server) startSelectView(b wlr.CursorButton, then func(*View)) {
 	server.setCursor("hand1")
-	server.inputMode = &inputModeSelectView{
+	server.setInputMode(&inputModeSelectView{
 		startBtn: b,
 		then:     then,
-	}
+	})
 }
 
 func (m *inputModeSelectView) CursorButtonPressed(server *Server, dev wlr.Pointer, b wlr.CursorButton, t time.Time) {
@@ -334,9 +350,9 @@ type inputModeResize struct {
 
 func (server *Server) startResize(view *View) {
 	server.setCursor("top_left_corner")
-	server.inputMode = &inputModeResize{
+	server.setInputMode(&inputModeResize{
 		view: view,
-	}
+	})
 }
 
 func (m *inputModeResize) CursorMoved(server *Server, t time.Time) {
@@ -403,7 +419,7 @@ type inputModeNew struct {
 
 func (server *Server) startNew() {
 	server.setCursor("top_left_corner")
-	server.inputMode = &inputModeNew{}
+	server.setInputMode(&inputModeNew{})
 }
 
 func (m *inputModeNew) CursorMoved(server *Server, t time.Time) {
