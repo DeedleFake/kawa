@@ -1,4 +1,4 @@
-export const title = "Pointer button delivery";
+export const title = "Input modes, button and key delivery, and the overview dim";
 
 const modeName = {
   normal: "Normal",
@@ -26,10 +26,22 @@ function unmatched(delivered) {
   return null;
 }
 
+function unmatchedKey(keyDelivered) {
+  if (keyDelivered.super < 0) return "Super";
+  if (keyDelivered.escape < 0) return "Escape";
+  return null;
+}
+
+const dimOn = (v) => v.dim === "in" || v.dim === "on";
+
 export const state = (v) => {
   const bad = unmatched(v.delivered);
   if (bad) return `Unmatched ${bad} release`;
+  const badKey = unmatchedKey(v.keyDelivered);
+  if (badKey) return `Unmatched ${badKey} key release`;
   if (!v.alive) return "Session ended";
+  if (dimOn(v) && v.mode !== "overview") return `${modeName[v.mode]} with the overview dim still on`;
+  if (v.mode === "overview" && !dimOn(v)) return "Overview open without its dim";
   return `${modeName[v.mode]}, ${held(v.pressed)}`;
 };
 
@@ -114,25 +126,45 @@ export const step = (action, from, to) => {
     NewDrag: "the new-window box grows large enough",
     XdgRequestMove: "the window asks to be moved while a button is held",
     XdgRequestResize: "the window asks to be resized while a button is held",
+    XwaylandRequestMove: "the X11 window sends a move request",
+    XwaylandRequestResize: "the X11 window sends a resize request",
+    MapNewView:
+      to.mode === "border" && from.mode !== "border"
+        ? "the New box's window maps while a button is held and a border resize starts"
+        : "the New box's window maps",
+    MapView: "a window maps",
+    ProgramExits: "the program the New box started exits",
+    CursorAxis: "the wheel scrolls",
+    KeyPress: (() => {
+      const k = from.keyDown.super !== to.keyDown.super ? "Super" : "Escape";
+      if (from.mode === "overview" && to.mode !== "overview") return `${k} goes down and the overview closes`;
+      if (from.mode === "overview") return `${k} goes down and the overview takes it`;
+      return `${k} goes down and the window gets it`;
+    })(),
+    KeyRelease: (() => {
+      const k = from.keyDown.super !== to.keyDown.super ? "Super" : "Escape";
+      if (from.mode !== "overview" && to.mode === "overview") return `${k} comes up, a Super tap, and the overview opens`;
+      if (from.mode === "overview" && to.mode !== "overview") return `${k} comes up, a Super tap, and the overview closes`;
+      return `${k} comes up and the window gets it`;
+    })(),
+    ScrimTweenDone: to.dim === "on" ? "the dim finishes fading in" : "the dim finishes fading out",
     DestroyView:
       from.mode === "move" || from.mode === "border" || from.mode === "resize"
         ? "the targeted window is destroyed and the mode returns to normal"
         : "the window is destroyed",
-    NormalSuperTap: "a Super key is tapped and the overview opens",
     OverviewPress: `the ${b} button goes down during the overview`,
     OverviewRelease:
       to.view !== from.view
         ? `the ${b} button comes up on a hidden window, which is shown and focused, and the overview closes`
         : `the ${b} button comes up and the overview closes`,
-    OverviewEscape: "Escape is pressed and the overview closes",
-    OverviewSuperTap: "a Super key is tapped and the overview closes",
     Done: null,
   };
   return labels[action] ?? null;
 };
 
 export const group = (v) => {
-  if (unmatched(v.delivered)) return "Broken";
+  if (unmatched(v.delivered) || unmatchedKey(v.keyDelivered)) return "Broken";
+  if (dimOn(v) !== (v.mode === "overview")) return "Broken";
   if (!v.alive) return "Ended";
   return "Running";
 };
