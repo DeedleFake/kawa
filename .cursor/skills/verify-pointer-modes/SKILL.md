@@ -172,6 +172,6 @@ When the code moved and this skill was not used, use `/maintain-formal-verificat
 
 `MenuRelease` runs `onMainMenuNew`, `onMainMenuResize`, `onMainMenuTile`, `onMainMenuMove`, `onMainMenuClose`, `onMainMenuOverview`, `onMainMenuHide`, and `onSystemMenuLogOut`. `SelectPress` runs the callback those resize, tile, move, close, and hide items stored. `onSystemMenuLogOut` ends the session. `onMainMenuClose` asks the view to close and does not destroy it in that step.
 
-Sync commit: `80765b914b5da354786d35f09476db0c002bfe58`
+Sync commit: `6d16e84f30e364173b3a1bec660616a2441dc4c5`
 
 That commit is the model and this skill, confirmed against the code at `65c6dbf18450f29332e298ab10ff01120ab08593`. The commit that only records this SHA does not change the model. Do not move the sync commit to it.
