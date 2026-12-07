@@ -12,7 +12,8 @@ export const state = (v) => {
 export const step = (action, from, to) => {
   const labels = {
     OnMapView: "the window maps",
-    ClientUnmaps: "the client unmaps the window",
+    XdgClientUnmaps: "the XDG client unmaps the window",
+    XwaylandWithdraws: "the X11 window is withdrawn and lives on",
     HideView: "the window is hidden",
     UnhideView: "the window is unhidden",
     ToggleViewTiling: "the window is tiled or floated",

@@ -18,13 +18,13 @@ An unmatched button release does not reach a client. wlroots 0.20.2 returns befo
 
 Read the diff for any of these:
 
-- `onCursorButton`, `onCursorAxis`, `onKeyboardKeyPressed`, `onKeyboardKeyReleased`, and the `KeyPresser` and `SuperTapper` interfaces in `internal/kawa/input.go`
-- the input modes and `startNormal`, `startMenu`, `startMove`, `startBorderResize`, `startBorderResizeFrom`, `startSelectView`, `startResize`, and `startNew` in `internal/kawa/mode.go`
+- `onCursorButton`, `onCursorAxis`, `onKeyboardKeyPressed`, `onKeyboardKeyReleased`, `Keyboard.takenKeys`, and the `KeyPresser` and `SuperTapper` interfaces in `internal/kawa/input.go`
+- `setInputMode`, the input modes, and `startNormal`, `startMenu`, `startMove`, `startBorderResize`, `startBorderResizeFrom`, `startSelectView`, `startResize`, and `startNew` in `internal/kawa/mode.go`
 - `CursorButtonPressed`, `CursorButtonReleased`, `KeyPressed`, and `SuperTapped` on those modes
 - the main menu and system menu callbacks, `exec`, and `onExited` in `internal/kawa/server.go`
 - `startOverview` and `inputModeOverview` in `internal/kawa/overview.go`
 - `startOverviewScrim`, and `scrimTween`, in `internal/kawa/tween.go`, and `renderOverviewScrim` in `internal/kawa/render.go`
-- `onDestroyView`, `onMapView`, and the XDG and Xwayland `OnRequestMove` and `OnRequestResize` handlers in `internal/kawa/view.go`
+- `keyboardEnter`, `onDestroyView`, `onMapView`, and the XDG and Xwayland `OnRequestMove` and `OnRequestResize` handlers in `internal/kawa/view.go`
 
 A change that only renames a cursor image, or changes the dim's color or duration, does not touch this check. Anything that adds or removes a `PointerNotifyButton` or `KeyboardNotifyKey` call, changes which mode is active when a button or key comes up, or starts or stops the scrim, does.
 
@@ -32,9 +32,9 @@ A change that only renames a cursor image, or changes the dim's color or duratio
 
 The question is whether some order of pointer, keyboard, and client events reaches a bad state. That is a model-checking question. The model is TLA+. TLC is the checker. Java 21 is enough. The pinned jar is TLC 1.7.4.
 
-Read `/statechart` and run it on `PointerModes.tla` with `PointerModes.cfg`, then once more with `OverviewIsDimmed.cfg`. The config files and the view module sit in this directory. `/statechart` reads the result. Do not copy its flags into this skill. They change between machines.
+Read `/statechart` and run it on `PointerModes.tla` with `PointerModes.cfg`, then once more with `OverviewRules.cfg`. The config files and the view module sit in this directory. `/statechart` reads the result. Do not copy its flags into this skill. They change between machines.
 
-Why two runs: three rules fail on the current code. After a rule fails, `/statechart` drops it and reruns TLC with a cap of 100,000 distinct states. This model has 191,268, so the first run lists `OverviewIsDimmed` under "Rules not checked". `OverviewIsDimmed.cfg` names only that rule, so the second run checks every state.
+Why two runs: `ReleaseFollowsPress` fails by design (see below). After a rule fails, `/statechart` drops it and reruns TLC with a cap of 100,000 distinct states. This model has 101,124, so the first run lists the other three rules under "Rules not checked". `OverviewRules.cfg` names only those three, so the second run checks every state.
 
 If `mise` is not installed, set `TLA2TOOLS` to a `tla2tools.jar` of version 1.7.4 and `JAVA` to Java 11 or later. `/statechart` uses those variables.
 
@@ -50,13 +50,13 @@ Each action in `PointerModes.tla` names the function it stands for. One action i
 The model starts after `init` has called `startNormal`. It has the following:
 
 - One view: absent, floating, tiled, or hidden. It is an XDG toplevel or an Xwayland surface.
-- Two buttons and two keys, Super and Escape.
+- Two buttons and two keys, Super and Escape, and which keys the overview took.
 - The eight input modes.
 - The scrim: off, fading in, on, or fading out.
 - `superTap`.
 - Whether a New box waits for its program's window.
 
-A button or key can have at most two press calls still unmatched. TLC checks a state past that bound, including a negative count, and does not expand it. The search inside the bound is 191,268 distinct states, depth 37.
+A button or key can have at most two press calls still unmatched. TLC checks a state past that bound, including a negative count, and does not expand it. The search inside the bound is 101,124 distinct states, depth 32.
 
 What the model leaves out:
 
@@ -65,7 +65,7 @@ What the model leaves out:
 - Window tweens. `verify-window-animation` covers those.
 - The logo key. A held logo key opens a menu the way the status bar does.
 - Keys other than Super and Escape. Holding one only stops a Super tap.
-- Keyboard focus changes. One client keeps the keyboard. A focus change sends a leave and then an enter that lists the held keys, so it can only rebalance a count, never unbalance it.
+- Keyboard focus changes. One client keeps the keyboard. A focus change sends a leave and then an enter that lists the held keys, and `keyboardEnter` empties `takenKeys`, so the new client gets every held key's release. It can only rebalance a count, never unbalance it.
 
 wlroots 0.20.2 ignores a button release when that button is not already in the seat's pressed list. That filter is outside this model. Leave it out. The rule is about the calls kawa makes.
 
@@ -73,7 +73,7 @@ A press that was delivered and a release that was not can make that seat drop th
 
 ## What the last run found
 
-`/statechart` reports three rules broken on `76f7ac7116c74caa75faaf36066b37143487d775`. `OverviewIsDimmed` holds on all 191,268 states.
+On the fix commit (see the sync line), `ReleaseFollowsPress` fails on its documented path, and the other three rules hold on all 101,124 states.
 
 ### `ReleaseFollowsPress` fails, and that is not a bug
 
@@ -92,44 +92,15 @@ The same rule fails in these other ways. Each press skips `PointerNotifyButton`:
 - A left click on a tiled border. Normal mode delivers the release.
 - An overview press, then Escape, then the release in normal mode.
 
-### `DimOnlyInOverview` fails, and that is a bug
+### Fixed: the dim stuck on, and key releases with no press
 
-The dim stays on after the overview is gone, until the next time the overview opens and closes. It was introduced in `9278071` (#35). Only `inputModeOverview.exit` calls `startOverviewScrim(0)`, and three other ways out of the overview change `server.inputMode` without it. `renderOverviewScrim` draws the scrim in every mode.
+`76f7ac7` failed `DimOnlyInOverview` and `KeyReleaseFollowsPress`. Both were introduced in `9278071` (#35).
 
-The shortest path has 3 steps:
+- The dim stayed on after the overview was left without `inputModeOverview.exit`. That happened in three ways: an Xwayland move or resize request, an XDG move or resize with a button held, or a New box's window mapping with a button held. The shortest path was 3 steps: menu, Overview, then an X11 move request. Now `setInputMode` starts the scrim's fade in or out whenever the mode becomes or stops being the overview, so every way out turns the dim off.
+- The overview took Super and Escape presses, but their releases still went to the focused client. The shortest path was 4 steps: menu, Overview, Super down, Super up. Now the overview's presses go in `Keyboard.takenKeys`, and their releases are not sent. `keyboardEnter` empties the list, because the enter tells the new client those keys are down.
 
-0. Normal, no button held.
-1. The right button goes down on the status bar and a menu opens. Menu open, right held.
-2. The right button comes up on Overview. `startOverview` starts the scrim toward 1.
-3. The X11 window sends a `_NET_WM_MOVERESIZE` move. The Xwayland `OnRequestMove` handler calls `startMove` with no button check. The mode is move, and the dim is still on.
+The paths were replayed live before and after the fix.
 
-A scratch copy without the Xwayland actions finds the XDG path:
-
-- Menu open with right held, then left down.
-- Right comes up on Overview, with left still held.
-- The XDG window asks to move. `len(pressed) > 0`, so `startMove` runs.
-
-A copy without the XDG actions too finds the New-box path:
-
-- A New box starts its program while left is held.
-- The overview opens.
-- The program's window maps. `onMapView` sees `len(pressed) > 0` and calls `startBorderResizeFrom`.
-
-A copy without all three holds on 93,816 states, so those three are the only ways. All three were reproduced live on kawa.
-
-### `KeyReleaseFollowsPress` fails, and that is a bug
-
-A focused client gets a key release with no press. It was introduced in `9278071` (#35). The overview is a `KeyPresser`, so `onKeyboardKeyPressed` hands it every press and never calls `KeyboardNotifyKey`. `onKeyboardKeyReleased` still sends every release to the seat, and wlroots passes it to the focused client.
-
-The shortest path has 4 steps:
-
-0. Normal, no button held.
-1. The right button goes down on the status bar and a menu opens.
-2. The right button comes up on Overview.
-3. Super goes down, and the overview takes it.
-4. Super comes up. The client gets a Super release, and the Super tap closes the overview.
-
-Escape does the same: its press closes the overview, and its release goes to the client. A live replay with `WAYLAND_DEBUG=1` on a focused client showed `wl_keyboard.key` releases for keys 1 (Escape) and 125 (Super) with no presses. In normal mode, Escape gave a press and a release.
 
 A failure you can walk through the Go, one action per step, is a bug in the code when a client can observe it. A failure you cannot walk is a mistake in the model. Fix the model. Do not weaken a rule so that a real failure disappears.
 
@@ -145,12 +116,12 @@ Run each of these on a scratch copy of the model and config outside the repo. Le
 
 - **Overview release.** The overview's own release delivers nothing. The failing `ReleaseFollowsPress` hides a break there, because the bad state is one the empty left click already reaches. To see it:
   1. Append `OverviewDeliversNothing == [][(mode = "overview") => delivered' = delivered]_vars` to the model, and name it with `PROPERTY` in the config.
-  2. Check that it holds on all 191,268 states.
-  3. In `OverviewRelease`, deliver the release: `Minus(b)` in place of `delivered`.
+  2. Check that it holds on all 101,124 states.
+  3. In `OverviewRelease`, deliver the release: replace each `ExitMode(Up(b), v)` with `Base("normal", v, Up(b), Minus(b), "none", "none", FALSE, FALSE, FALSE, TRUE)`.
   4. Rerun. It fails in four steps: status-bar menu, a left press, right up on Overview, then the left release, delivered with no press.
-- **Dim on exit.** Remove the `XdgRequestMove`, `XdgRequestResize`, `XwaylandRequestMove`, `XwaylandRequestResize`, and `MapNewView` lines from `Next`, and check `DimOnlyInOverview` alone. It holds on 93,816 states. Then make `ExitMode` keep `dim` in place of `"out"`, as if `exit` lost `startOverviewScrim(0)`. Rerun. It fails in three steps: the menu opens, Overview, then Escape.
-- **Dim on entry.** Make `OverviewMode` keep `dim` in place of `"in"`, as if `startOverview` lost `startOverviewScrim(1)`. Rerun with `OverviewIsDimmed.cfg`. It fails in two steps: the menu opens, then the release on Overview.
-- **Keys.** In `KeyPress`, make the overview branch deliver the press: `keyDelivered` plus one, in place of `keyDelivered`. `KeyReleaseFollowsPress` then holds on 87,624 states. The overview swallowing the press is the whole failure.
+- **Dim on exit.** Drop the `m # "overview" /\ mode = "overview" -> "out"` arm of `ScrimAfter`, as if `setInputMode` lost `startOverviewScrim(0)`. Rerun with `OverviewRules.cfg`. `DimOnlyInOverview` fails in three steps: the menu opens, Overview, then Escape.
+- **Dim on entry.** Drop the `"in"` arm of `ScrimAfter`, as if `setInputMode` lost `startOverviewScrim(1)`. Rerun with `OverviewRules.cfg`. `OverviewIsDimmed` fails in two steps: the menu opens, then the release on Overview.
+- **Keys.** In `KeyRelease`, replace `IF keyTaken[k]` with `IF FALSE`, as if `onKeyboardKeyReleased` sent every release. `KeyReleaseFollowsPress` fails in four steps: the menu opens, Overview, Super down, then Super up.
 
 ## After the code changes
 
@@ -193,12 +164,14 @@ When the code moved and this skill was not used, use `/maintain-formal-verificat
 | `onCursorAxis` | `CursorAxis` |
 | `onKeyboardKeyPressed`, `inputModeOverview.KeyPressed`, `KeyboardNotifyKey` | `KeyPress` |
 | `onKeyboardKeyReleased`, `inputModeNormal.SuperTapped`, `inputModeOverview.SuperTapped` | `KeyRelease` |
-| `startOverview`, `startOverviewScrim(1)` | inside `KeyRelease` and `MenuRelease` |
-| `inputModeOverview.exit`, `startOverviewScrim(0)` | inside `OverviewRelease`, `KeyPress`, `KeyRelease` |
+| `setInputMode`, `startOverviewScrim` | `ScrimAfter`, inside every action that changes the mode |
+| `startOverview` | inside `KeyRelease` and `MenuRelease` |
+| `inputModeOverview.exit` | inside `OverviewRelease`, `KeyPress`, `KeyRelease` |
+| `Keyboard.takenKeys` | `keyTaken`, inside `KeyPress` and `KeyRelease` |
 | `onFrame` once the scrim tween is done | `ScrimTweenDone` |
 
 `MenuRelease` runs `onMainMenuNew`, `onMainMenuResize`, `onMainMenuTile`, `onMainMenuMove`, `onMainMenuClose`, `onMainMenuOverview`, `onMainMenuHide`, and `onSystemMenuLogOut`. `SelectPress` runs the callback those resize, tile, move, close, and hide items stored. `onSystemMenuLogOut` ends the session. `onMainMenuClose` asks the view to close and does not destroy it in that step.
 
 Sync commit: `80765b914b5da354786d35f09476db0c002bfe58`
 
-That commit is the model and this skill, confirmed against `master` at `76f7ac7116c74caa75faaf36066b37143487d775`. The commit that only records this SHA does not change the model. Do not move the sync commit to it.
+That commit is the model and this skill, confirmed against the code at `65c6dbf18450f29332e298ab10ff01120ab08593`. The commit that only records this SHA does not change the model. Do not move the sync commit to it.

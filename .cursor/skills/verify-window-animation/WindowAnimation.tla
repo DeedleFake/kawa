@@ -6,10 +6,12 @@
 \* Code, one action per indivisible step:
 \*   OnMapView          onMapView sets shown and starts the open tween
 \*                      (view.go onMapView, tween.go startOpenTween).
-\*   ClientUnmaps       the client unmaps its surface: an XDG commit with
-\*                      no buffer, or Xwayland dissociate. kawa has no
-\*                      unmap listener for a view, so only Mapped()
-\*                      changes. The view stays in its list.
+\*   XdgClientUnmaps    an XDG commit with no buffer. The commit listener
+\*                      in addXDGToplevel sees the surface unmapped and
+\*                      clears shown. The view stays in its list.
+\*   XwaylandWithdraws  an X11 window unmapped while it lives on, so
+\*                      Xwayland dissociates. Only Mapped() changes.
+\*                      The view stays in its list.
 \*   HideView           hideView. Outside the overview it starts the hide
 \*                      tween (view.go hideView, tween.go startHideTween).
 \*   UnhideView         unhideView starts a bounds tween from half size
@@ -30,6 +32,10 @@
 \*   OnDestroyView      onDestroyView. startClosing runs when the view
 \*                      is shown, not hidden, and the mode is not a
 \*                      ViewArranger (view.go onDestroyView).
+\*
+\* A window that is destroyed while mapped is unmapped first, by
+\* wlroots for XDG and by the X11 UnmapNotify for Xwayland, with no
+\* frame between. OnDestroyView is both steps.
 \*
 \* One window, after addView put it in server.views. "normal" stands for
 \* every mode that is not the overview. Tween timing is not state: a
@@ -72,7 +78,13 @@ OnMapView ==
   /\ slotted' = (mode = "overview" \/ slotted)
   /\ UNCHANGED <<list, hiding, mode, destroyed, closing, restDrawn>>
 
-ClientUnmaps ==
+XdgClientUnmaps ==
+  /\ ~destroyed /\ mapped
+  /\ mapped' = FALSE
+  /\ shown' = FALSE
+  /\ UNCHANGED <<list, hiding, mode, slotted, destroyed, closing, restDrawn>>
+
+XwaylandWithdraws ==
   /\ ~destroyed /\ mapped
   /\ mapped' = FALSE
   /\ UNCHANGED <<list, shown, hiding, mode, slotted, destroyed, closing, restDrawn>>
@@ -138,7 +150,8 @@ Done ==
 
 Next ==
   \/ OnMapView
-  \/ ClientUnmaps
+  \/ XdgClientUnmaps
+  \/ XwaylandWithdraws
   \/ HideView
   \/ UnhideView
   \/ ToggleViewTiling
