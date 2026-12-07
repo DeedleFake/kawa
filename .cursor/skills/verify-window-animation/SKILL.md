@@ -55,7 +55,7 @@ The model has one window, after `addView` put it in `server.views`, and the foll
 
 `view.shown` says the window mapped once, not that it is mapped now.
 
-A live replay on kawa used a throwaway client in `/workspace/kawa-anim-verify/scrim/unmap-client.c`. It maps, commits a null buffer, and then destroys its toplevel. For about 120 ms after the destroy, the screen under the status bar filled with the border color. Then a dot shrank at the window's old corner. The same client destroyed while mapped shrank normally. The evidence is in `/workspace/kawa-anim-verify/evidence/fv-replay/`.
+A live replay on kawa used a throwaway XDG client that maps, commits a null buffer, and then destroys its toplevel. For about 120 ms after the destroy, the screen under the status bar filled with the border color. Then a dot shrank at the window's old corner. The same client destroyed while mapped shrank normally.
 
 A failure you can walk through the Go, one action per step, is a bug in the code. A failure you cannot walk is a mistake in the model. Fix the model. Do not weaken `ClosingStartsWhereDrawn` so that a real failure disappears.
 

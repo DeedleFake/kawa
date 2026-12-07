@@ -115,7 +115,7 @@ A copy without the XDG actions too finds the New-box path:
 - The overview opens.
 - The program's window maps. `onMapView` sees `len(pressed) > 0` and calls `startBorderResizeFrom`.
 
-A copy without all three holds on 93,816 states, so those three are the only ways. All three were reproduced live on kawa. The evidence is in `/workspace/kawa-anim-verify/evidence/scrim/`.
+A copy without all three holds on 93,816 states, so those three are the only ways. All three were reproduced live on kawa.
 
 ### `KeyReleaseFollowsPress` fails, and that is a bug
 
