@@ -47,10 +47,12 @@ type View struct {
 	// attention is set when the client asked to be activated but
 	// wasn't allowed to be. It's cleared once the view gets focus.
 	attention bool
-	// shown is whether the last frame drawn had the view on screen. It
-	// is also cleared when an XDG client unmaps the view, before any
-	// frame is drawn.
-	shown bool
+	// shownFrame is the outside edge of the view's border as the last
+	// frame drawn had it on screen. It is empty if that frame didn't
+	// have the view on screen. A closing animation starts from it,
+	// because by the time a view is destroyed its geometry may be
+	// reset.
+	shownFrame geom.Rect[float64]
 
 	tween boundsTween
 
@@ -349,12 +351,6 @@ func (server *Server) addXDGToplevel(surface wlr.XDGSurface) {
 	// won't map until it is. A 0x0 size lets the client pick its own
 	// unless it was started from New.
 	view.onCommitListener = surface.Surface().OnCommit(func(s wlr.Surface) {
-		// A commit without a buffer unmaps the toplevel and resets its
-		// geometry, so a closing animation can't start from it, even
-		// if no frame has been drawn yet.
-		if !s.Mapped() {
-			view.shown = false
-		}
 		if surface.InitialCommit() {
 			// A client that unmaps starts over, and a size it never
 			// acked must not hold back its first configure.
@@ -393,23 +389,27 @@ func (server *Server) addXDGToplevel(surface wlr.XDGSurface) {
 }
 
 // updateShown is called after a frame is drawn. A mapped window that
-// isn't hidden was on screen in that frame. Any other window wasn't.
+// isn't hidden was on screen in that frame, at the place it rests in,
+// even if the overview drew it somewhere else. Any other window wasn't.
 func (server *Server) updateShown() {
 	for _, views := range [][]*View{server.tiled, server.views} {
 		for _, view := range views {
-			view.shown = view.Mapped()
+			view.shownFrame = geom.Rect[float64]{}
+			if view.Mapped() {
+				view.shownFrame = view.restFrame()
+			}
 		}
 	}
 	for _, view := range server.hidden {
-		view.shown = false
+		view.shownFrame = geom.Rect[float64]{}
 	}
 }
 
 func (server *Server) onDestroyView(view *View) {
-	// The overview draws a window away from where it is, so it has
-	// nowhere to start closing from.
+	// The overview draws a window away from where it rests, so closing
+	// from the rest place would jump out of its slot.
 	_, arranged := server.inputMode.(ViewArranger)
-	if view.shown && !server.isViewHidden(view) && !arranged {
+	if !view.shownFrame.Empty() && !server.isViewHidden(view) && !arranged {
 		server.startClosing(view)
 	}
 
