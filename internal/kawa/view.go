@@ -47,7 +47,10 @@ type View struct {
 	// attention is set when the client asked to be activated but
 	// wasn't allowed to be. It's cleared once the view gets focus.
 	attention bool
-	// shown is set once the view has mapped.
+	// shown is set when the view maps. An XDG toplevel's is cleared
+	// when the client unmaps it, but not by the unmap that comes with
+	// destroying it, so it says whether the view was on screen until
+	// then.
 	shown bool
 
 	tween boundsTween
@@ -347,6 +350,11 @@ func (server *Server) addXDGToplevel(surface wlr.XDGSurface) {
 	// won't map until it is. A 0x0 size lets the client pick its own
 	// unless it was started from New.
 	view.onCommitListener = surface.Surface().OnCommit(func(s wlr.Surface) {
+		// A commit without a buffer unmaps the toplevel, which can then
+		// live on without being drawn.
+		if !s.Mapped() {
+			view.shown = false
+		}
 		if surface.InitialCommit() {
 			// A client that unmaps starts over, and a size it never
 			// acked must not hold back its first configure.
