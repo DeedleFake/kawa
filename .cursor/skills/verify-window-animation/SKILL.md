@@ -88,6 +88,6 @@ When the code moved and this skill was not used, use `/maintain-formal-verificat
 | `startMove`, `startBorderResize`, `startBorderResizeFrom` from the overview | `OverviewReplaced` |
 | `onDestroyView`, `startClosing` | `OnDestroyView` |
 
-Sync commit: `0000000000000000000000000000000000000000`
+Sync commit: `5ecc7eddc95098f16f118c3e7a9ac5cc31539d25`
 
 That commit is the model and this skill, confirmed against `master` at `76f7ac7116c74caa75faaf36066b37143487d775`. The commit that only records this SHA does not change the model. Do not move the sync commit to it.
