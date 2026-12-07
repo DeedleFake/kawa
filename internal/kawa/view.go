@@ -552,6 +552,13 @@ func (server *Server) focusView(view *View, s wlr.Surface) {
 
 func (server *Server) keyboardEnter(s wlr.Surface) {
 	if k := server.seat.GetKeyboard(); k.Valid() {
+		// The enter lists every key that is down, taken or not, so the
+		// surface gets all of their releases.
+		for _, kb := range server.keyboards {
+			if kb.Device == k {
+				kb.takenKeys = nil
+			}
+		}
 		server.seat.KeyboardNotifyEnter(s, k.Keycodes(), k.Modifiers())
 	} else {
 		server.seat.KeyboardNotifyEnter(s, nil, wlr.KeyboardModifiers{})
